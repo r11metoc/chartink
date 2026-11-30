@@ -37,6 +37,32 @@ WINDOW_DAYS = 90
 MOMENTUM_DAYS = 14
 WEEKS = 8
 UNCLASSIFIED = "Unclassified"
+CHART_DAYS = 90       # sessions of closes per stock for the app's stock pop-up
+# Chartink's industry text -> the backtest exports' sector names, for live
+# triggers on stocks the exports don't know (first match wins).
+INDUSTRY_SECTOR = [("bank", "Bank"), ("pharma", "Healthcare"), ("hospital", "Healthcare"), ("health", "Healthcare"),
+                   ("auto", "Auto"), ("tyre", "Auto"), ("software", "I.T"), ("it ", "I.T"), ("computer", "I.T"),
+                   ("steel", "Metals & Mining"), ("metal", "Metals & Mining"), ("mining", "Metals & Mining"),
+                   ("alumin", "Metals & Mining"), ("chemical", "Chemicals"), ("fertil", "Chemicals"),
+                   ("textile", "Textiles"), ("power", "Power & Utilities"), ("finance", "Financials"),
+                   ("nbfc", "Financials"), ("broking", "Financials"), ("insurance", "Financials"),
+                   ("asset management", "Financials"), ("exchange", "Financials"), ("defence", "Aerospace & Defence"),
+                   ("aero", "Aerospace & Defence"), ("oil", "Energy"), ("gas", "Energy"), ("refiner", "Energy"),
+                   ("cement", "Building Materials"), ("construction", "Realty"), ("realty", "Realty"),
+                   ("real estate", "Realty"), ("engineering", "Industrials"), ("capital goods", "Industrials"),
+                   ("electric", "Industrials"), ("cable", "Industrials"), ("hotel", "Services"),
+                   ("media", "Media"), ("entertainment", "Media"), ("breweries", "FMCG"), ("cigarette", "FMCG"),
+                   ("food", "FMCG"), ("tea", "FMCG"), ("sugar", "FMCG"), ("personal care", "FMCG"),
+                   ("retail", "Consumer Discretionary"), ("consumer", "Consumer Discretionary"),
+                   ("logistic", "Transportation"), ("shipping", "Transportation"), ("airline", "Transportation")]
+
+
+def sector_from_industry(industry: str | None) -> str:
+    ind = (industry or "").strip().lower()
+    for key, sector in INDUSTRY_SECTOR:
+        if key in ind + " ":
+            return sector
+    return ind[:1].upper() + ind[1:] if ind else UNCLASSIFIED
 
 
 def _ist(iso: str) -> datetime:
@@ -175,7 +201,7 @@ def sector_momentum_view(conn, today: date) -> dict:
     since = datetime.combine(start, datetime.min.time(), IST).isoformat()
     for e in db.breakouts_since(conn, since):
         picks.append((_ist(e["detected_at"]).date().isoformat(), e["scanner_name"], e["symbol"],
-                      sector_of.get(e["symbol"], UNCLASSIFIED), _price(e)))
+                      sector_of.get(e["symbol"]) or sector_from_industry(_col(e, "industry")), _price(e)))
 
     cur_from = (today - timedelta(days=MOMENTUM_DAYS - 1)).isoformat()
     prev_from = (today - timedelta(days=2 * MOMENTUM_DAYS - 1)).isoformat()
@@ -206,6 +232,12 @@ def sector_momentum_view(conn, today: date) -> dict:
         weekly = [len({p[2] for p in ps if week_starts[i] <= p[0] < (week_starts[i + 1] if i + 1 < WEEKS else "9999")})
                   for i in range(WEEKS)]
         recent = [p[2] for p in sorted(ps, key=lambda p: p[:3], reverse=True) if p[0] >= cur_from]
+        stocks = []
+        for p in sorted(first_pick.values(), key=lambda p: p[0], reverse=True):
+            bars = db.daily_prices_since(conn, p[2], p[0])
+            stocks.append({"symbol": p[2], "date": p[0], "recent": p[0] >= cur_from,
+                           "scanners": sorted({q[1] for q in ps if q[2] == p[2] and q[0] >= prev_from}),
+                           "now": round(bars[-1][4], 2) if bars else None, "move": move_since(p[2], p[0], p[4])})
         rows.append({
             "sector": sector,
             "cur": len(cur),
@@ -215,10 +247,34 @@ def sector_momentum_view(conn, today: date) -> dict:
             "moves_n": len(moves),
             "weekly": weekly,
             "recent": list(dict.fromkeys(recent))[:6],
+            "stocks": stocks,
         })
     rows.sort(key=lambda r: (-r["cur"], -(r["cur"] - r["prev"]), r["sector"]))
     return {"as_of": today.isoformat(), "days": MOMENTUM_DAYS, "weeks": WEEKS,
             "scanner_count": len(db.distinct_backtest_scanners(conn)), "rows": rows}
+
+
+def stocks_view(conn, symbols: set[str], sectors: dict | None = None) -> dict:
+    """Closes of the last CHART_DAYS sessions for each stock the app shows, on
+    one shared calendar (the Nifty's trading days), plus sector, cap tier and
+    fundamentals, for the app's stock pop-up."""
+    import fundamentals
+    import track_record
+    since = (date.today() - timedelta(days=int(CHART_DAYS * 1.6) + 10)).isoformat()
+    cal = [r[0] for r in db.daily_prices_since(conn, "^NSEI", since)][-CHART_DAYS:]
+    if not cal:
+        return {"dates": [], "stocks": {}}
+    pos = {d: i for i, d in enumerate(cal)}
+    sector_of = dict(conn.execute("SELECT symbol, sector FROM backtest_hits WHERE sector != '' ORDER BY hit_date"))
+    out = {}
+    for sym in sorted(symbols):
+        c = [None] * len(cal)
+        for d, _o, _h, _l, cl in db.daily_prices_since(conn, sym, cal[0]):
+            if d in pos:
+                c[pos[d]] = round(cl, 2)
+        out[sym] = {"c": c, "sector": sector_of.get(sym) or (sectors or {}).get(sym), "cap": track_record.tier_of(conn, sym),
+                    "fund": dipzone._public_fund(fundamentals.check(sym))}
+    return {"dates": cal, "stocks": out}
 
 
 def _finite(x):
@@ -301,6 +357,8 @@ def main() -> int:
             or outcome.get((b["scanner"], b["symbol"]))
     scanners = scanners_view(conn, latest_run, triggers)
     momentum = sector_momentum_view(conn, datetime.now(IST).date())
+    shown = ({b["symbol"] for b in breakouts} | {s["symbol"] for s in states if s.get("status") not in ("duplicate", None)}
+             | {x["symbol"] for r in momentum["rows"] for x in r["stocks"]} | {r["symbol"] for g in scanners for r in g["rows"]})
     watch = sorted({s["symbol"] for s in states if s.get("status") in ("holding", "waiting for breakout", "no prices yet")}
                    | {r["symbol"] for g in scanners for r in g["rows"]})
     data = {
@@ -320,6 +378,7 @@ def main() -> int:
         "ml": _ml(),
         "fundscan": fundamental_scan.view(),
         "health": health.checks(conn, states, last_scan, scanners),
+        "prices": stocks_view(conn, shown, {x["symbol"]: r["sector"] for r in momentum["rows"] for x in r["stocks"]}),
     }
     conn.close()
     OUT.parent.mkdir(parents=True, exist_ok=True)

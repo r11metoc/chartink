@@ -316,7 +316,7 @@ def live_sim(df: pd.DataFrame, sig: dict, scanner: str, nflags: pd.Series | None
     """The live rule for one signal, on the full price frame. With `nflags`
     (Nifty sell flags by date) the shadow Nifty rule is added."""
     fwd, ma = df.iloc[sig["end_pos"] + 1:], exit_ma(df, sig["end_pos"] + 1)
-    ns = None if nflags is None else nflags.reindex(fwd.index).fillna(False).to_numpy(dtype=bool)
+    ns = None if nflags is None else nflags.reindex(fwd.index, fill_value=False).to_numpy(dtype=bool)
     return simulate_breakout(fwd, sig["trigger"], scanner, ma, ns)
 
 
