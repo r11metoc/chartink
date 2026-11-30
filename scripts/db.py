@@ -320,11 +320,18 @@ def earliest_backtest_date(conn: sqlite3.Connection) -> str | None:
     return row[0] if row else None
 
 
+# Scanners taken off the dashboard: their old live triggers are kept in the
+# database but left out everywhere (app, paper book, alerts, ML).
+# 30 Nov 2026: Wkly_upswing (changed into a daily scan, widget removed).
+RETIRED_SCANNERS = ("Wkly_upswing",)
+
+
 def breakouts_since(conn: sqlite3.Connection, since_iso: str) -> list[dict]:
+    marks = ",".join("?" * len(RETIRED_SCANNERS)) or "''"
     cur = conn.execute(
         "SELECT scanner_name, symbol, kind, detected_at, row_json FROM breakouts "
-        "WHERE detected_at >= ? ORDER BY detected_at DESC",
-        (since_iso,),
+        f"WHERE detected_at >= ? AND scanner_name NOT IN ({marks}) ORDER BY detected_at DESC",
+        (since_iso, *RETIRED_SCANNERS),
     )
     out = []
     for scanner_name, symbol, kind, detected_at, row_json in cur.fetchall():
