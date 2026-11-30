@@ -35,6 +35,11 @@ phone app and in Telegram.
 - **Backtest files** (`data/backtest/`, 27 Nov 2026): the user's Chartink exports
   with the weekly/monthly look-ahead removed (`honest_filter2.py`,
   `honest_monthly_high.py 0.85`).
+- **30 Nov 2026: Wkly_upswing removed.** The scan was changed on Chartink into a
+  daily scan (3,250 signals 2019-26, 11.3% a year alone, -25.6% worst fall) and
+  its widget was taken off the dashboard. The bot now trades Bullish_Scanner +
+  63_30_daily only (`nifty_lab.py`, 2019-26, 15 slots: 25.2% a year, worst fall
+  -11.1%). The old weekly export is kept in `data/backtest_archive/`.
 - Changed on 13 Nov 2026 from a 50-day simple average exit and a 12% stop (15%
   weekly): better in both 2019-22 and 2023-26 with a smaller worst fall
   (2019-26, ₹10L, 15 slots: 26.9% a year and −9.2% worst fall vs 24.3% and

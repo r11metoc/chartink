@@ -64,6 +64,13 @@ def main() -> int:
         inserted = import_file(conn, scanner_name, path)
         conn.commit()
         print(f"{scanner_name}: {inserted} new rows imported from {path.name}")
+    # A scanner whose export was removed from the folder is no longer used: drop its rows.
+    names = {p.stem for p in csv_files}
+    for (gone,) in conn.execute("SELECT DISTINCT scanner_name FROM backtest_hits").fetchall():
+        if gone not in names:
+            conn.execute("DELETE FROM backtest_hits WHERE scanner_name = ?", (gone,))
+            print(f"{gone}: removed (no {gone}.csv in {backtest_dir.name})")
+    conn.commit()
     conn.close()
     return 0
 
