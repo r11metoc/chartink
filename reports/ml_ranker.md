@@ -1,6 +1,6 @@
 # ML signal ranker
 
-Trained 2026-11-28 on 2,616 closed trades (2017-09-18 to 2026-11-27) by `scripts/ranker.py`.
+Trained 2026-11-30 on 2,616 closed trades (2017-09-18 to 2026-11-27) by `scripts/ranker.py`.
 
 **Status: ON**: it decides which signals get a free slot first.
 
