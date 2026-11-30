@@ -39,8 +39,8 @@ Trained 2026-11-30 on 2,290 closed trades (2019-03-06 to 2026-11-27) by `scripts
 - distance above the 200-day average: -0.08
 - midcap: +0.07
 - candle depth: -0.06
-- Nifty vs its 50-day average: +0.06
 - trigger above the close: +0.06
+- Nifty vs its 50-day average: +0.06
 - signal candle range: -0.06
 
 Tested 13 Nov 2026 and rejected: gradient-boosted trees (AUC 0.48-0.49, worse portfolios), the repeat/confluence counts (no gain). With 60 random orders the portfolio ranged 21-30% a year (median 25%), so a few points either way can be luck: the ranker must win in both halves, every week it retrains.
