@@ -167,3 +167,32 @@ def test_time_out_keeps_trade_up_3pct():
     rows = [(100, 101, 99, 100)] + [(104, 105, 103.5, 104)] * 20
     s = dz.simulate_breakout(frame(rows), 100.0, "Bullish_Scanner", np.full(len(rows), 90.0))
     assert s["status"] == "holding"
+
+
+def test_nifty_flags_need_three_closes_below_ema():
+    idx = pd.bdate_range("2025-01-01", periods=80)
+    close = [100.0 + i for i in range(75)] + [50.0, 50.0, 50.0, 200.0, 200.0]
+    f = dz.nifty_sell_flags(pd.DataFrame({"Close": close}, index=idx))
+    assert not f.iloc[75] and not f.iloc[76] and f.iloc[77] and not f.iloc[78]
+
+
+def test_shadow_nifty_rule_sells_at_next_open():
+    import numpy as np
+    rows = [(100, 101, 99, 100)] + [(105, 106, 104, 105)] * 10
+    ns = np.zeros(len(rows), bool)
+    ns[4] = True
+    s = dz.simulate_breakout(frame(rows), 100.0, "Bullish_Scanner", np.full(len(rows), 90.0), ns)
+    assert s["status"] == "nifty" and s["exit"] == 105 and s["exit_date"] == frame(rows).index[5]
+    plain = dz.simulate_breakout(frame(rows), 100.0, "Bullish_Scanner", np.full(len(rows), 90.0))
+    assert plain["status"] == "holding"
+
+
+def test_nifty_check_compares_books():
+    states = [{"symbol": "A", "scanner": "Bullish_Scanner", "entry_date": pd.Timestamp("2026-10-01"),
+               "status": "holding", "ret": 10.0, "shadow": {"status": "nifty", "ret": 4.0, "exit_date": pd.Timestamp("2026-10-20")}},
+              {"symbol": "B", "scanner": "63_30_daily", "entry_date": pd.Timestamp("2026-10-02"),
+               "status": "average", "ret": -5.0, "shadow": {"status": "average", "ret": -5.0}}]
+    c = dz.nifty_check(states)
+    assert c["bot"] == {"closed": 1, "won": 0, "booked": -5000, "open": 10000}
+    assert c["nifty"] == {"closed": 2, "won": 1, "booked": -1000, "open": 0}
+    assert [d["symbol"] for d in c["differs"]] == ["A"]

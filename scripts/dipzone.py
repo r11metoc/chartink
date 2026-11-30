@@ -51,6 +51,12 @@ RIDE_MAX_HOLD = 250   # sessions (~1 year) before a riding position is sold anyw
 SLOW_DAYS = 15
 SLOW_MIN_PCT = 3.0
 CLOSED = ("target", "stop", "time", "average", "slow")
+# Shadow check (app only, does not trade): the same trades, but also sold at
+# the next open once the Nifty 50 has closed below its 50-day EMA this many
+# sessions in a row. Backtest 2019-26: 30.3% a year vs 28.7%, but 22.2% vs 29.0%
+# in 2019-22, so it is tracked live before any switch (29 Nov 2026).
+NIFTY_RULE_EMA = 50
+NIFTY_RULE_DAYS = 3
 # 27 Nov 2026: the 63_30_daily near-high filter is dropped. The scan now has its
 # own rules (monthly close >= 0.85 x prior 63-month high, day gain 4-7%), and its
 # signals 10-20% below the 52-week high did best (46% won, +8.3%/trade).
@@ -135,7 +141,8 @@ def skip_reason(scanner: str, dist: float | None, atr: float | None) -> str:
     return f"too volatile: daily ATR {atr:.1f}% of price (limit {ATR_MAX_PCT[scanner]:g}%)"
 
 
-def simulate_breakout(fwd: pd.DataFrame, trigger: float, scanner: str, ma: np.ndarray) -> dict:
+def simulate_breakout(fwd: pd.DataFrame, trigger: float, scanner: str, ma: np.ndarray,
+                      nsell: np.ndarray | None = None) -> dict:
     """The live rule over the daily bars after the signal bar: buy at the
     first open, then ride until a close below the EXIT_MA-day average (`ma`
     aligned to `fwd`). Status 'waiting for breakout' = the buy at the next
@@ -150,10 +157,10 @@ def simulate_breakout(fwd: pd.DataFrame, trigger: float, scanner: str, ma: np.nd
     ep = float(o[0])
     stp = ep * (1 - stop_for(scanner) / 100)
     out.update(breakout_date=dates[0], entry_date=dates[0], entry=ep, stop=stp, target=None, gap=False)
-    return _ride_ma(out, o, l, c, dates, 0, ep, stp, ma)
+    return _ride_ma(out, o, l, c, dates, 0, ep, stp, ma, nsell)
 
 
-def _ride_ma(out, o, l, c, dates, e, ep, stp, ma) -> dict:
+def _ride_ma(out, o, l, c, dates, e, ep, stp, ma, nsell=None) -> dict:
     out["target"] = None
     n = len(c)
     last = min(n - 1, e + RIDE_MAX_HOLD)
@@ -164,8 +171,9 @@ def _ride_ma(out, o, l, c, dates, e, ep, stp, ma) -> dict:
             return {**out, "status": "stop", "exit_date": dates[i], "exit": stp} | _ret(ep, stp)
         below = i > e and not np.isnan(ma[i]) and c[i] < ma[i]
         slow = not below and i - e == SLOW_DAYS and c[i] < ep * (1 + SLOW_MIN_PCT / 100)
-        if below or slow:
-            st = "average" if below else "slow"
+        nifty = nsell is not None and i > e and bool(nsell[i])
+        if below or slow or nifty:
+            st = "average" if below else "slow" if slow else "nifty"
             if i + 1 <= n - 1:
                 return {**out, "status": st, "exit_date": dates[i + 1], "exit": float(o[i + 1]),
                         "signal_date": dates[i], "ma": float(ma[i]) if not np.isnan(ma[i]) else None} | _ret(ep, o[i + 1])
@@ -213,6 +221,7 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
     for d0, sc0, sym0, _ in paper._signals(conn, confirm_from):
         seen.setdefault(sym0, []).append((pd.Timestamp(d0), sc0))
     nifty = paper._frame(conn, "^NSEI", lookback)
+    nflags = nifty_sell_flags(_completed(nifty, now)) if len(nifty) > NIFTY_RULE_EMA else None
     model = _ranker()
     out = []
     # One pending buy per scanner + stock. Holdings don't block a new signal
@@ -259,6 +268,9 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
             active.add((scanner, symbol))
         if "entry_date" in st:
             st["path"] = trade_path(df, sig["end_pos"], st.get("exit_date"))
+            if nflags is not None:
+                sh = live_sim(df, sig, scanner, nflags)
+                st["shadow"] = {k: sh.get(k) for k in ("status", "exit_date", "exit", "ret")}
         out.append({**base, **st, "last_close": float(df["Close"].iloc[-1]), "last_date": df.index[-1]})
     return apply_slots(out)
 
@@ -294,16 +306,26 @@ def apply_slots(states: list[dict], slots: int | None = None) -> list[dict]:
             open_.append(s)
             continue
         for k in ("entry_date", "entry", "stop", "target", "exit_date", "exit", "ret", "now", "ma",
-                  "sell_signal", "sell_why", "sessions_left", "signal_date", "gap", "path"):
+                  "sell_signal", "sell_why", "sessions_left", "signal_date", "gap", "path", "shadow"):
             s.pop(k, None)
         s["status"], s["why"] = "no slot", why
     return states
 
 
-def live_sim(df: pd.DataFrame, sig: dict, scanner: str) -> dict:
-    """The live rule for one signal, on the full price frame."""
+def live_sim(df: pd.DataFrame, sig: dict, scanner: str, nflags: pd.Series | None = None) -> dict:
+    """The live rule for one signal, on the full price frame. With `nflags`
+    (Nifty sell flags by date) the shadow Nifty rule is added."""
     fwd, ma = df.iloc[sig["end_pos"] + 1:], exit_ma(df, sig["end_pos"] + 1)
-    return simulate_breakout(fwd, sig["trigger"], scanner, ma)
+    ns = None if nflags is None else nflags.reindex(fwd.index).fillna(False).to_numpy(dtype=bool)
+    return simulate_breakout(fwd, sig["trigger"], scanner, ma, ns)
+
+
+def nifty_sell_flags(nifty: pd.DataFrame) -> pd.Series:
+    """True on days the Nifty has closed below its NIFTY_RULE_EMA-day EMA
+    NIFTY_RULE_DAYS sessions in a row."""
+    c = nifty["Close"]
+    below = (c < c.ewm(span=NIFTY_RULE_EMA, adjust=False, min_periods=NIFTY_RULE_EMA).mean()).astype(int)
+    return below.rolling(NIFTY_RULE_DAYS).sum() >= NIFTY_RULE_DAYS
 
 
 def trigger_map(states: list[dict]) -> dict[tuple[str, str], float]:
@@ -449,6 +471,29 @@ def _public_fund(f: dict | None) -> dict | None:
     return {**f, "screen": sc, "pe": None, "roce": None, "promoter": None}
 
 
+def nifty_check(states: list[dict]) -> dict | None:
+    """Bot rule vs the shadow Nifty rule on the same paper trades (₹1L each)."""
+    xs = [s for s in states if "entry_date" in s and s.get("shadow") and s.get("status") in CLOSED + ("holding",)]
+    if not xs:
+        return None
+
+    def book(get):
+        closed = [r for st, r in map(get, xs) if st in CLOSED + ("nifty",)]
+        open_ = [r for st, r in map(get, xs) if st == "holding"]
+        return {"closed": len(closed), "won": sum(r > 0 for r in closed),
+                "booked": int(sum(r / 100 * STAKE for r in closed)), "open": int(sum(r / 100 * STAKE for r in open_))}
+
+    bot = book(lambda s: (s["status"], s["ret"]))
+    alt = book(lambda s: (s["shadow"]["status"], s["shadow"]["ret"]))
+    diff = [{"symbol": s["symbol"], "scanner": s["scanner"], "entry_date": _iso(s["entry_date"]),
+             "bot": s["status"], "bot_ret": s["ret"], "nifty": s["shadow"]["status"], "nifty_ret": s["shadow"]["ret"],
+             "nifty_exit": _iso(s["shadow"].get("exit_date"))}
+            for s in xs if s["shadow"]["status"] == "nifty"]
+    return {"rule": f"also sell everything at the next open after {NIFTY_RULE_DAYS} Nifty 50 closes in a row "
+                    f"below its {NIFTY_RULE_EMA}-day EMA", "bot": bot, "nifty": alt,
+            "differs": sorted(diff, key=lambda x: x["entry_date"], reverse=True)}
+
+
 def dashboard_view(states: list[dict]) -> dict:
     """JSON for site/data.json: buy list, holdings, sold trades (with price paths)."""
     import fundamentals
@@ -511,7 +556,7 @@ def dashboard_view(states: list[dict]) -> dict:
                      "near_high": NEAR_HIGH_PCT},
             "skipped": skipped,
             "fund_asof": fundamentals.scores().get("_asof"),
-            "summary": summary(states), "buy_list": buy_list, "holding": holding,
+            "summary": summary(states), "nifty_check": nifty_check(states), "buy_list": buy_list, "holding": holding,
             "closed": closed, "passed": sorted(passed.values(), key=lambda x: x["signal"], reverse=True),
             # signals whose candle isn't complete yet (today's, or this week's for weekly)
             "pending": [{"symbol": s["symbol"], "scanner": s["scanner"], "signal": _iso(s["date"])}

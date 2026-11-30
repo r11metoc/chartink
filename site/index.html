@@ -169,7 +169,7 @@ const lv = (items) => `<div class="lv">${items.map(([k, v]) => `<div><span>${k}<
 
 const STAGE = { breakout: ["BUY", "BUY-STOP"] };
 const CHOICE = { 0: "1st choice", 1: "2nd choice", 2: "3rd choice" };
-const SELL = { target: "target", stop: "stop", time: "time limit", average: "below 30-day EMA" };
+const SELL = { target: "target", stop: "stop", time: "time limit", average: "below 30-day EMA", slow: "time-out (not +3% in 15 sessions)" };
 const tags = (x) => (x.confirmed_by && x.confirmed_by.length ? ` · <b class="up">⭐ also on ${x.confirmed_by.map(esc).join(", ")}</b>` : "")
   + (x.off_high != null ? ` · ${Math.abs(x.off_high).toFixed(0)}% off 52w high` : "");
 
@@ -411,7 +411,17 @@ function renderToday(d, part) {
   const hc = d.health;
   const healthCard = hc ? `<details class="card"><summary>Data check <span class="meta" style="color:${hc.ok ? "var(--up)" : "var(--down)"}">${hc.ok ? "✓ all good" : "⚠ " + hc.checks.filter((c) => !c.ok).length + " issue(s)"}</span></summary>
     ${hc.checks.map((c) => `<div class="row hrow"><div class="meta" style="color:var(--text)">${c.ok ? "✓" : "⚠"} ${esc(c.text)}</div><div></div></div>`).join("")}</details>` : "";
-  if (part === "holdings") return summary + doneCard + holdings + soldCard;
+  const nc = z.nifty_check;
+  const ncRow = (label, b) => `<div class="row"><div><div class="sym">${label}</div>
+      <div class="meta">${b.closed} sold · ${b.won} won · booked ${rupees(b.booked)} · open ${rupees(b.open)}</div></div>
+      <div class="num"><div class="chg ${cls(b.booked + b.open)}">${rupees(b.booked + b.open)}</div></div></div>`;
+  const ncCard = nc ? `<details class="card"><summary>Nifty rule check <span class="meta">${rupees(nc.nifty.booked + nc.nifty.open - nc.bot.booked - nc.bot.open)} vs bot</span></summary>
+    <div class="note">Same trades, but ${esc(nc.rule)}. Tracked only; the bot does not trade it.</div>
+    ${ncRow("Bot rule", nc.bot)}${ncRow("With the Nifty rule", nc.nifty)}
+    ${nc.differs.map((t) => `<div class="row"><div><div class="sym">${esc(t.symbol)}${scanTag(t.scanner)}</div>
+      <div class="meta">Nifty rule sold ${fmtDate(t.nifty_exit)} · bot: ${t.bot === "holding" ? "still holding" : SELL[t.bot] || esc(t.bot)}</div></div>
+      <div class="num"><div class="chg ${cls(t.nifty_ret)}">${pct(t.nifty_ret)}</div><div class="tiny ${cls(t.bot_ret)}">bot ${pct(t.bot_ret)}</div></div></div>`).join("")}</details>` : "";
+  if (part === "holdings") return summary + doneCard + holdings + soldCard + ncCard;
   if (part === "market") return renderMarket(d, true) + resultsCard + healthCard;
   return summary + todo + scanCard;
 }
