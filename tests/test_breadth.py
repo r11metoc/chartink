@@ -1,8 +1,14 @@
-from datetime import datetime
 import sqlite3
+import sys
+from datetime import datetime
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import breadth
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import breadth  # noqa: E402
 
 
 def _frame(closes, vol=100_000):
