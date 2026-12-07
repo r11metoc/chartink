@@ -32,8 +32,12 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "Wkly_upswing"]
-# 8 Dec 2026: Dip_Watch (Chartink "Dip_Watch", leader-dip-watchlist) added as a third buy scanner.
+DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch"]
+# 8 Dec 2026: Dip_Watch (Chartink "Dip_Watch", leader-dip-watchlist) added as a third buy scanner;
+# the retired Wkly_upswing dropped from this list (it made every load wait the full LOAD_WAIT_S).
+# The dashboard also has Chartink's "Stockbee Market Monitor" widget: its table (first column
+# "Date") is not a scanner; it is kept in MARKET_MONITOR for breadth.save_monitor.
+MARKET_MONITOR: list[dict[str, str]] = []
 # Each widget now shows its scanner's name as its title, so tables are named
 # by the title text above them (match_names). Position is only a fallback.
 # Oct 2026: the dashboard's widgets were reordered and position-based naming
@@ -159,6 +163,16 @@ def match_names(named: list[str | None], names: list[str]) -> list[str | None] |
     return [n if n in names else None for n in named]
 
 
+def _keep_market_monitor(tables: list[dict]) -> None:
+    """Store the Stockbee Market Monitor table (one row per day) if the page has it."""
+    MARKET_MONITOR.clear()
+    for t in tables:
+        h = [str(x).strip() for x in t.get("headers") or []]
+        if h and h[0].lower() == "date" and any("4% bull" in x.lower() for x in h):
+            MARKET_MONITOR.extend(dict(zip(h, r)) for r in t["rows"] if len(r) >= len(h))
+            return
+
+
 def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
     debug = debug or os.environ.get("CHARTINK_DEBUG_DUMP") == "1"
 
@@ -214,6 +228,7 @@ def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
         raise RuntimeError("No scanner tables on the Chartink dashboard after "
                            f"{ATTEMPTS} attempts - nothing was scanned (run with debug=true to see the page)")
 
+    _keep_market_monitor(tables)
     names = _scanner_names()
     titled = match_names([t.get("named") for t in tables], names)
     if titled:

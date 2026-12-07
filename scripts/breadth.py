@@ -12,6 +12,14 @@ Signals under the line did worse in both halves (Bullish +3.3% vs +7.8% a
 trade in 2019-22, +3.1% vs +5.1% in 2023-26). Breadth is not used to sell:
 every 'sell on bad breadth' rule tested did worse.
 History before live use: data/breadth_history.csv (same universe and rules).
+
+Stockbee Market Monitor (8 Dec 2026): Chartink's own widget on dashboard
+45863 (4% bull/bear, 5- and 10-day ratios, Q25, M25, M50, 34/13) is stored
+each scan (table `monitor`) and read into a plain-language market reading for
+the app. Display only: in the 3-scanner backtest (2019-26, median of 10
+orderings) gating on the 10-day ratio >= 1 gave 48.5%/yr, worst fall -16.1%,
+and t40 >= 40 together with it 47.2%, -15.8%, against 44.8%, -16.5% for the
+live t40 line - inside the run-to-run spread, so the gate stays t40.
 """
 
 from __future__ import annotations
@@ -51,6 +59,94 @@ def compute(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
     # Only days where most stocks already have a 40-day average (else t40 reads low).
     ready = c.rolling(40, min_periods=40).mean().notna().sum(axis=1) >= 0.5 * c.notna().sum(axis=1)
     return out[(n > 0) & ready]
+
+
+MONITOR_SCHEMA = """CREATE TABLE IF NOT EXISTS monitor (
+    date TEXT PRIMARY KEY, up4 INTEGER, dn4 INTEGER, r5 REAL, r10 REAL,
+    q25b INTEGER, q25s INTEGER, m25b INTEGER, m25s INTEGER, m50b INTEGER, m50s INTEGER,
+    b3413 INTEGER, s3413 INTEGER)"""
+MONITOR_COLS = {"4% bull": "up4", "4% bear": "dn4", "5-day ratio": "r5", "10-day ratio": "r10",
+                "Q25 bull": "q25b", "Q25 bear": "q25s", "M25 bull": "m25b", "M25 bear": "m25s",
+                "M50 bull": "m50b", "M50 bear": "m50s", "34/13 bull": "b3413", "34/13 bear": "s3413"}
+_MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
+                                       "sep", "oct", "nov", "dec"], 1)}
+
+
+def parse_monitor_date(s: str) -> str | None:
+    """'7th Dec'26' -> '2026-12-07'."""
+    import re
+    m = re.match(r"\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\W*(\d{2,4})", s or "")
+    if not m or m.group(2).lower() not in _MONTHS:
+        return None
+    y = int(m.group(3))
+    y = y + 2000 if y < 100 else y
+    try:
+        return date(y, _MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+    except ValueError:
+        return None
+
+
+def _num(x):
+    try:
+        return float(str(x).replace(",", "").strip())
+    except ValueError:
+        return None
+
+
+def save_monitor(conn, rows: list[dict]) -> int:
+    """Store Market Monitor rows (header -> cell). Later scans overwrite the same day."""
+    conn.execute(MONITOR_SCHEMA)
+    out = []
+    for r in rows or []:
+        d = parse_monitor_date(r.get("Date", ""))
+        if not d:
+            continue
+        vals = [_num(r.get(k)) for k in MONITOR_COLS]
+        if any(v is None for v in vals):
+            continue
+        out.append((d, *vals))
+    conn.executemany(f"INSERT OR REPLACE INTO monitor VALUES ({','.join('?' * 13)})", out)
+    conn.commit()
+    return len(out)
+
+
+def monitor_history(conn) -> pd.DataFrame:
+    conn.execute(MONITOR_SCHEMA)
+    df = pd.read_sql_query("SELECT * FROM monitor ORDER BY date", conn)
+    df.index = pd.to_datetime(df.pop("date"))
+    return df
+
+
+def read_monitor(m: pd.DataFrame) -> dict | None:
+    """Plain-language reading of the latest Market Monitor day."""
+    if m is None or m.empty:
+        return None
+    x = m.iloc[-1]
+    pts, notes = 0, []
+    if x.r10 >= 1:
+        pts += 1
+    if x.r5 >= 1:
+        pts += 1
+    if x.b3413 > x.s3413:
+        pts += 1
+    if x.q25b > x.q25s:
+        pts += 1
+    label = {4: "Strong", 3: "Healthy", 2: "Mixed"}.get(pts, "Weak")
+    notes.append(f"10-day ratio {x.r10:g} ({'more stocks jumping 4% than falling 4%' if x.r10 >= 1 else 'more 4% falls than 4% jumps'})")
+    notes.append(f"34/13: {int(x.b3413)} up 13%+ in 34 days vs {int(x.s3413)} down 13%+ "
+                 f"({'medium-term uptrend' if x.b3413 > x.s3413 else 'medium-term downtrend'})")
+    notes.append(f"Q25: {int(x.q25b)} up 25%+ in a quarter vs {int(x.q25s)} down "
+                 f"({'longer trend up' if x.q25b > x.q25s else 'longer trend down'})")
+    if x.dn4 >= 300:
+        notes.append(f"heavy selling day: {int(x.dn4)} stocks down 4%+")
+    if x.up4 >= 300:
+        notes.append(f"breadth thrust: {int(x.up4)} stocks up 4%+ in one day")
+    if x.r10 < 0.5:
+        notes.append("10-day ratio under 0.5: washout zone, rebounds often start here")
+    return {"date": m.index[-1].date().isoformat(), "label": label, "score": pts, "notes": notes,
+            "up4": int(x.up4), "dn4": int(x.dn4), "r5": float(x.r5), "r10": float(x.r10),
+            "b3413": int(x.b3413), "s3413": int(x.s3413), "q25b": int(x.q25b), "q25s": int(x.q25s),
+            "hist": {"d": [d.date().isoformat() for d in m.index[-60:]], "r10": [float(v) for v in m.r10.tail(60)]}}
 
 
 def ensure(conn) -> None:
@@ -127,6 +223,20 @@ def view(hist: pd.DataFrame, days: int = 120) -> dict | None:
             "dn4": int(last.dn4), "r10": None if r10 is None else round(r10, 2), "gate": GATE_T40,
             "open": bool(last.t40 >= GATE_T40),
             "hist": {"d": [x.date().isoformat() for x in h.index], "t40": [float(x) for x in h["t40"]]}}
+
+
+def view_all(conn) -> dict | None:
+    """The app's breadth card: own t40 gate plus Chartink's Market Monitor reading."""
+    v = view(history(conn))
+    try:
+        mm = read_monitor(monitor_history(conn))
+    except Exception:
+        mm = None
+    if v is None and mm is None:
+        return None
+    v = dict(v) if v else {"t40": None}
+    v["monitor"] = mm
+    return v
 
 
 def main() -> None:

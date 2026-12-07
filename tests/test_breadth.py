@@ -76,3 +76,43 @@ def test_ranker_ignores_a_model_trained_on_other_features(tmp_path):
     assert ranker.load(p) is None
     p.write_text(json.dumps({"on": True, "features": ranker.FEATURES}))
     assert ranker.load(p)["on"] is True
+
+
+def _mm_row(d, up4, dn4, r5, r10, b, s, qb, qs):
+    return {"Date": d, "4% bull": str(up4), "4% bear": str(dn4), "5-day ratio": str(r5), "10-day ratio": str(r10),
+            "Q25 bull": str(qb), "Q25 bear": str(qs), "M25 bull": "10", "M25 bear": "5", "M50 bull": "3",
+            "M50 bear": "1", "34/13 bull": str(b), "34/13 bear": str(s)}
+
+
+def test_monitor_date_parsing():
+    assert breadth.parse_monitor_date("7th Dec'26") == "2026-12-07"
+    assert breadth.parse_monitor_date("21st Oct'26") == "2026-10-21"
+    assert breadth.parse_monitor_date("Date") is None
+
+
+def test_monitor_store_and_read():
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    rows = [_mm_row("23rd Oct'26", 35, 528, 0.19, 0.4, 192, 1342, 178, 525),
+            _mm_row("7th Dec'26", 160, 37, 3.13, 2.35, 782, 411, 323, 286),
+            {"Date": "bad"}]
+    assert breadth.save_monitor(conn, rows) == 2
+    assert breadth.save_monitor(conn, rows[1:2]) == 1          # same day again overwrites
+    m = breadth.monitor_history(conn)
+    assert len(m) == 2
+    r = breadth.read_monitor(m)
+    assert r["date"] == "2026-12-07" and r["label"] == "Strong" and r["score"] == 4
+    w = breadth.read_monitor(m.iloc[:1])
+    assert w["label"] == "Weak" and any("heavy selling" in n for n in w["notes"]) and any("washout" in n for n in w["notes"])
+
+
+def test_market_monitor_table_is_kept_not_a_scanner():
+    import types, sys as _s
+    _s.modules.setdefault("playwright", types.ModuleType("playwright"))
+    pw = types.ModuleType("playwright.sync_api"); pw.sync_playwright = None
+    _s.modules.setdefault("playwright.sync_api", pw)
+    import scrape_dashboard as sd
+    tables = [{"headers": ["Symbol", "Price"], "rows": [["AAA", "1"]], "named": "Dip_Watch"},
+              {"headers": ["Date", "4% bull", "4% bear"], "rows": [["7th Dec'26", "160", "37"]], "named": None}]
+    sd._keep_market_monitor(tables)
+    assert sd.MARKET_MONITOR == [{"Date": "7th Dec'26", "4% bull": "160", "4% bear": "37"}]

@@ -343,7 +343,7 @@ def rule_outcome(states: list[dict]) -> dict[tuple[str, str], str]:
 def _breadth(conn) -> dict | None:
     """Market breadth card (Stockbee style) and the buy gate."""
     try:
-        return breadth.view(breadth.history(conn))
+        return breadth.view_all(conn)
     except Exception as e:  # the app still builds without it
         print(f"  breadth view failed: {e}")
         return None

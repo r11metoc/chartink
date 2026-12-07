@@ -76,6 +76,14 @@ def main() -> int:
 
     conn = db.connect()
     run_id = db.create_run(conn)
+    try:
+        import breadth
+        import scrape_dashboard as sd
+        kept = breadth.save_monitor(conn, sd.MARKET_MONITOR)
+        if kept:
+            print(f"Stockbee Market Monitor: {kept} day(s) stored")
+    except Exception as e:  # breadth display only, never stops a scan
+        print(f"  Stockbee Market Monitor not stored: {e}")
 
     new_breakouts: list[tuple[str, str, dict]] = []
     today = datetime.now(IST).date().isoformat()
