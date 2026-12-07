@@ -111,12 +111,32 @@ def indicator_frame(df: pd.DataFrame) -> pd.DataFrame:
     return f.replace([np.inf, -np.inf], np.nan)
 
 
+def setup_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """Base / power-play facts per bar (7 Dec 2026, from the user's chart
+    examples): the leg into the base, the base, the last 5 days, volume in the
+    base vs the leg, pocket-pivot volume, and how fast the leg was. Every value
+    uses bars before the signal bar except ppv (the signal bar's own volume)."""
+    c, h, l, v = df["Close"], df["High"], df["Low"], df["Volume"].fillna(0)
+    f = pd.DataFrame(index=df.index)
+    f["leg_x"] = c.shift(1).rolling(100).max() / l.shift(1).rolling(160).min()
+    f["base30_depth"] = h.shift(1).rolling(30).max() / l.shift(1).rolling(30).min()
+    f["tight5"] = h.shift(1).rolling(5).max() / l.shift(1).rolling(5).min()
+    f["basevol_vs_leg"] = v.shift(1).rolling(30).mean() / v.shift(31).rolling(60).mean()
+    down_vol = v.where(c < c.shift(1), 0)
+    f["ppv"] = (v > down_vol.shift(1).rolling(10).max()).astype(float)
+    f["fast_leg"] = c.shift(31).rolling(60).max() / l.shift(31).rolling(60).min()
+    return f.replace([np.inf, -np.inf], np.nan)
+
+
+SETUP_COLUMNS = ["leg_x", "base30_depth", "tight5", "basevol_vs_leg", "ppv", "fast_leg"]
+
 FEATURE_COLUMNS = [
     "ret_1d", "ret_5d", "ret_20d", "ret_60d",
     "dist_sma20", "dist_sma50", "dist_sma200",
     "rsi14", "atr_pct", "vol_ratio", "dist_52w_high", "log_turnover", "up_days_10",
     "bar_range_pct", "close_pos_in_bar", "trigger_gap_pct", "bar_risk_pct",
     "nifty_ret_20d", "nifty_dist_sma50",
+    *SETUP_COLUMNS, "breadth_t40",
 ]
 
 
@@ -131,14 +151,43 @@ def bar_features(sig: dict) -> dict:
     }
 
 
+_BREADTH = None
+
+
+def _breadth_history() -> pd.DataFrame | None:
+    """Market breadth by date (breadth.py): the database when it has it, else
+    the seeded history file. Loaded once."""
+    global _BREADTH
+    if _BREADTH is None:
+        try:
+            import breadth
+            import db
+            _BREADTH = breadth.history(db.connect())
+        except Exception:
+            try:
+                import breadth
+                h = pd.read_csv(breadth.SEED)
+                h.index = pd.to_datetime(h.pop("date"))
+                _BREADTH = h
+            except Exception:
+                _BREADTH = pd.DataFrame()
+    return _BREADTH
+
+
 def market_features(nifty: pd.DataFrame | None, date: pd.Timestamp) -> dict:
+    out = {"nifty_ret_20d": np.nan, "nifty_dist_sma50": np.nan, "breadth_t40": np.nan}
+    try:
+        import breadth
+        t = breadth.t40_on(_breadth_history(), date)
+        out["breadth_t40"] = np.nan if t is None else t
+    except Exception:
+        pass
     if nifty is None or nifty.empty:
-        return {"nifty_ret_20d": np.nan, "nifty_dist_sma50": np.nan}
+        return out
     c = nifty["Close"]
     upto = c[c.index <= date]
     if len(upto) < 50:
-        return {"nifty_ret_20d": np.nan, "nifty_dist_sma50": np.nan}
-    return {
-        "nifty_ret_20d": (upto.iloc[-1] / upto.iloc[-21] - 1) * 100,
-        "nifty_dist_sma50": (upto.iloc[-1] / upto.iloc[-50:].mean() - 1) * 100,
-    }
+        return out
+    out["nifty_ret_20d"] = (upto.iloc[-1] / upto.iloc[-21] - 1) * 100
+    out["nifty_dist_sma50"] = (upto.iloc[-1] / upto.iloc[-50:].mean() - 1) * 100
+    return out

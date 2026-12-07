@@ -55,3 +55,24 @@ def test_update_writes_completed_days_and_skips_when_current(tmp_path, monkeypat
     assert breadth.update(conn, now, fetch) == 0 and len(calls) == 1
     v = breadth.view(breadth.history(conn))
     assert v["t40"] == 50.0 and v["open"] is True
+
+
+def test_setup_frame_measures_leg_base_and_tightness():
+    import breakout_sim as bs
+    up = np.r_[np.full(60, 100.0), np.linspace(100, 200, 100), np.full(40, 200.0)]  # a doubling leg, then a flat base
+    df = _frame(up)
+    f = bs.setup_frame(df)
+    assert abs(f["leg_x"].iloc[-1] - 2.0) < 0.05
+    assert abs(f["base30_depth"].iloc[-1] - 1.0) < 1e-9
+    assert abs(f["tight5"].iloc[-1] - 1.0) < 1e-9
+    assert set(bs.SETUP_COLUMNS) <= set(bs.FEATURE_COLUMNS) and "breadth_t40" in bs.FEATURE_COLUMNS
+
+
+def test_ranker_ignores_a_model_trained_on_other_features(tmp_path):
+    import json
+    import ranker
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps({"on": True, "features": ["old"]}))
+    assert ranker.load(p) is None
+    p.write_text(json.dumps({"on": True, "features": ranker.FEATURES}))
+    assert ranker.load(p)["on"] is True

@@ -301,9 +301,11 @@ def _performance() -> dict | None:
 
 def _ml() -> dict | None:
     """The ML ranker's status and test results for the ML page (no model numbers)."""
+    import json
     import ranker
-    m = ranker.load()
-    if not m:
+    try:  # shown even when trained on older features (it is unused until the next retrain)
+        m = json.loads(ranker.MODEL_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
     return {k: m[k] for k in ("on", "trained_at", "trained_on", "from", "to", "weights", "test")}
 

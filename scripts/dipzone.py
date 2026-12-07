@@ -598,7 +598,7 @@ def backtest_trades(hits: pd.DataFrame, prices: dict[str, pd.DataFrame], nifty: 
             f = {}
             if features:
                 if h["symbol"] not in ind:
-                    ind[h["symbol"]] = bs.indicator_frame(df)
+                    ind[h["symbol"]] = bs.indicator_frame(df).join(bs.setup_frame(df))
                 f = ranker.signal_features(df, sig, nifty, ind[h["symbol"]])
             rows.append({"scanner": h["scanner_name"], "symbol": h["symbol"], "cap": h["marketcap"],
                          "hit_date": pd.Timestamp(h["hit_date"]), **f,

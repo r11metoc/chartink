@@ -5,10 +5,13 @@ about 1 in 8), so on a day with more buys than free slots the order matters.
 The fixed order is mid caps, then large, then small. The ranker replaces that
 order only after it has proved itself on years it never saw:
 
-- **Model**: logistic regression on 25 facts known at the signal close
+- **Model**: logistic regression on 32 facts known at the signal close
   (returns over 1/5/20/60 days, distance from the 20/50/200-day averages and
   the 52-week high, RSI, ATR, volume vs its average, turnover, the signal
-  candle's shape, the Nifty's last 20 days, scanner, market cap). Simple on
+  candle's shape, the Nifty's last 20 days, scanner, market cap; since 7 Dec
+  2026 also the base facts from the user's charts: leg size and speed, base
+  depth, last-5-day range, base vs leg volume, pocket-pivot volume, and market
+  breadth). Simple on
   purpose: gradient-boosted trees did worse out of sample (13 Nov 2026 test).
 - **Label**: did the trade make money under the live rule.
 - **Walk-forward**: each year is scored by a model trained only on trades
@@ -55,6 +58,9 @@ LABELS = {
     "close_pos_in_bar": "close near the candle's high", "trigger_gap_pct": "trigger above the close",
     "bar_risk_pct": "candle depth", "nifty_ret_20d": "Nifty's last 20 days",
     "nifty_dist_sma50": "Nifty vs its 50-day average",
+    "leg_x": "size of the leg into the base", "base30_depth": "depth of the 30-day base",
+    "tight5": "range of the last 5 days", "basevol_vs_leg": "base volume vs leg volume",
+    "ppv": "pocket-pivot volume", "fast_leg": "speed of the leg", "breadth_t40": "market breadth (% above 40-day average)",
     **{f"sc_{s}": f"scanner {s}" for s in SCANNERS}, **{f"cap_{c}": c.lower() for c in CAPS},
 }
 
@@ -64,6 +70,8 @@ LABELS = {
 def signal_features(df: pd.DataFrame, sig: dict, nifty: pd.DataFrame | None, ind: pd.DataFrame | None = None) -> dict:
     """The numeric facts at the signal close (only bars up to the signal bar)."""
     ind = bs.indicator_frame(df) if ind is None else ind
+    if "leg_x" not in ind:
+        ind = ind.join(bs.setup_frame(df))
     f = ind.iloc[sig["end_pos"]].to_dict()
     f.update(bs.bar_features(sig))
     f.update(bs.market_features(nifty, sig["signal_date"]))
@@ -221,10 +229,13 @@ def _clean(x):
 
 
 def load(path: Path = MODEL_PATH) -> dict | None:
+    """The saved model, or None when missing or trained on other features
+    (after a feature change it waits for the next weekly retrain)."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        m = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    return m if m.get("features") == FEATURES else None
 
 
 def rank(model: dict | None, scanner: str, cap: str | None, feats: dict) -> int | None:
