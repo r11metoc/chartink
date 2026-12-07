@@ -65,12 +65,14 @@ MONITOR_SCHEMA = """CREATE TABLE IF NOT EXISTS monitor (
     date TEXT PRIMARY KEY, up4 INTEGER, dn4 INTEGER, r5 REAL, r10 REAL,
     q25b INTEGER, q25s INTEGER, m25b INTEGER, m25s INTEGER, m50b INTEGER, m50s INTEGER,
     b3413 INTEGER, s3413 INTEGER, t2108 REAL)"""
+# Essential columns (the reading needs them). 8 Dec 2026: the widget was trimmed to these
+# plus T2108 %; M25 / M50 were hidden and are kept only if they come back.
 MONITOR_COLS = {"4% bull": "up4", "4% bear": "dn4", "5-day ratio": "r5", "10-day ratio": "r10",
-                "Q25 bull": "q25b", "Q25 bear": "q25s", "M25 bull": "m25b", "M25 bear": "m25s",
-                "M50 bull": "m50b", "M50 bear": "m50s", "34/13 bull": "b3413", "34/13 bear": "s3413"}
+                "Q25 bull": "q25b", "Q25 bear": "q25s", "34/13 bull": "b3413", "34/13 bear": "s3413"}
 # Optional column added to the widget on 8 Dec 2026: % of stocks above their 40-day SMA
 # (Chartink's whole cash universe; 7 Dec 51.4% vs the bot's own t40 52.4%).
-MONITOR_OPTIONAL = {"T2108 %": "t2108"}
+MONITOR_OPTIONAL = {"T2108 %": "t2108", "M25 bull": "m25b", "M25 bear": "m25s",
+                    "M50 bull": "m50b", "M50 bear": "m50s"}
 _MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
                                        "sep", "oct", "nov", "dec"], 1)}
 
@@ -108,7 +110,8 @@ def save_monitor(conn, rows: list[dict]) -> int:
         if any(v is None for v in vals):
             continue
         out.append((d, *vals, *[_num(r.get(k)) for k in MONITOR_OPTIONAL]))
-    conn.executemany(f"INSERT OR REPLACE INTO monitor VALUES ({','.join('?' * 14)})", out)
+    cols = ["date", *MONITOR_COLS.values(), *MONITOR_OPTIONAL.values()]
+    conn.executemany(f"INSERT OR REPLACE INTO monitor ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", out)
     conn.commit()
     return len(out)
 

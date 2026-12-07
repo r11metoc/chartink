@@ -97,6 +97,8 @@ def test_monitor_store_and_read():
             _mm_row("7th Dec'26", 160, 37, 3.13, 2.35, 782, 411, 323, 286),
             {"Date": "bad"}]
     del rows[0]["T2108 %"]                                     # older rows without the column still load
+    for k in ("M25 bull", "M25 bear", "M50 bull", "M50 bear"):  # trimmed widget: optional
+        del rows[1][k]
     assert breadth.save_monitor(conn, rows) == 2
     assert breadth.save_monitor(conn, rows[1:2]) == 1          # same day again overwrites
     m = breadth.monitor_history(conn)
