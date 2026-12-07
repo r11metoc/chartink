@@ -64,10 +64,13 @@ def compute(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
 MONITOR_SCHEMA = """CREATE TABLE IF NOT EXISTS monitor (
     date TEXT PRIMARY KEY, up4 INTEGER, dn4 INTEGER, r5 REAL, r10 REAL,
     q25b INTEGER, q25s INTEGER, m25b INTEGER, m25s INTEGER, m50b INTEGER, m50s INTEGER,
-    b3413 INTEGER, s3413 INTEGER)"""
+    b3413 INTEGER, s3413 INTEGER, t2108 REAL)"""
 MONITOR_COLS = {"4% bull": "up4", "4% bear": "dn4", "5-day ratio": "r5", "10-day ratio": "r10",
                 "Q25 bull": "q25b", "Q25 bear": "q25s", "M25 bull": "m25b", "M25 bear": "m25s",
                 "M50 bull": "m50b", "M50 bear": "m50s", "34/13 bull": "b3413", "34/13 bear": "s3413"}
+# Optional column added to the widget on 8 Dec 2026: % of stocks above their 40-day SMA
+# (Chartink's whole cash universe; 7 Dec 51.4% vs the bot's own t40 52.4%).
+MONITOR_OPTIONAL = {"T2108 %": "t2108"}
 _MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
                                        "sep", "oct", "nov", "dec"], 1)}
 
@@ -104,8 +107,8 @@ def save_monitor(conn, rows: list[dict]) -> int:
         vals = [_num(r.get(k)) for k in MONITOR_COLS]
         if any(v is None for v in vals):
             continue
-        out.append((d, *vals))
-    conn.executemany(f"INSERT OR REPLACE INTO monitor VALUES ({','.join('?' * 13)})", out)
+        out.append((d, *vals, *[_num(r.get(k)) for k in MONITOR_OPTIONAL]))
+    conn.executemany(f"INSERT OR REPLACE INTO monitor VALUES ({','.join('?' * 14)})", out)
     conn.commit()
     return len(out)
 
@@ -137,6 +140,10 @@ def read_monitor(m: pd.DataFrame) -> dict | None:
                  f"({'medium-term uptrend' if x.b3413 > x.s3413 else 'medium-term downtrend'})")
     notes.append(f"Q25: {int(x.q25b)} up 25%+ in a quarter vs {int(x.q25s)} down "
                  f"({'longer trend up' if x.q25b > x.q25s else 'longer trend down'})")
+    t2108 = None if pd.isna(x.get("t2108")) else float(x.t2108)
+    if t2108 is not None:
+        notes.append(f"T2108 {t2108:.0f}%: share of all NSE stocks above their 40-day average"
+                     + (" (under 20%: oversold)" if t2108 < 20 else " (over 70%: stretched)" if t2108 > 70 else ""))
     if x.dn4 >= 300:
         notes.append(f"heavy selling day: {int(x.dn4)} stocks down 4%+")
     if x.up4 >= 300:
@@ -145,7 +152,7 @@ def read_monitor(m: pd.DataFrame) -> dict | None:
         notes.append("10-day ratio under 0.5: washout zone, rebounds often start here")
     return {"date": m.index[-1].date().isoformat(), "label": label, "score": pts, "notes": notes,
             "up4": int(x.up4), "dn4": int(x.dn4), "r5": float(x.r5), "r10": float(x.r10),
-            "b3413": int(x.b3413), "s3413": int(x.s3413), "q25b": int(x.q25b), "q25s": int(x.q25s),
+            "b3413": int(x.b3413), "s3413": int(x.s3413), "q25b": int(x.q25b), "q25s": int(x.q25s), "t2108": t2108,
             "hist": {"d": [d.date().isoformat() for d in m.index[-60:]], "r10": [float(v) for v in m.r10.tail(60)]}}
 
 

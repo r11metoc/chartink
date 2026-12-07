@@ -81,7 +81,7 @@ def test_ranker_ignores_a_model_trained_on_other_features(tmp_path):
 def _mm_row(d, up4, dn4, r5, r10, b, s, qb, qs):
     return {"Date": d, "4% bull": str(up4), "4% bear": str(dn4), "5-day ratio": str(r5), "10-day ratio": str(r10),
             "Q25 bull": str(qb), "Q25 bear": str(qs), "M25 bull": "10", "M25 bear": "5", "M50 bull": "3",
-            "M50 bear": "1", "34/13 bull": str(b), "34/13 bear": str(s)}
+            "M50 bear": "1", "34/13 bull": str(b), "34/13 bear": str(s), "T2108 %": "51.43"}
 
 
 def test_monitor_date_parsing():
@@ -96,12 +96,14 @@ def test_monitor_store_and_read():
     rows = [_mm_row("23rd Oct'26", 35, 528, 0.19, 0.4, 192, 1342, 178, 525),
             _mm_row("7th Dec'26", 160, 37, 3.13, 2.35, 782, 411, 323, 286),
             {"Date": "bad"}]
+    del rows[0]["T2108 %"]                                     # older rows without the column still load
     assert breadth.save_monitor(conn, rows) == 2
     assert breadth.save_monitor(conn, rows[1:2]) == 1          # same day again overwrites
     m = breadth.monitor_history(conn)
     assert len(m) == 2
     r = breadth.read_monitor(m)
     assert r["date"] == "2026-12-07" and r["label"] == "Strong" and r["score"] == 4
+    assert r["t2108"] == 51.43 and any("T2108 51%" in n for n in r["notes"])
     w = breadth.read_monitor(m.iloc[:1])
     assert w["label"] == "Weak" and any("heavy selling" in n for n in w["notes"]) and any("washout" in n for n in w["notes"])
 
