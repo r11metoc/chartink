@@ -32,7 +32,8 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Wkly_upswing"]
+DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "Wkly_upswing"]
+# 8 Dec 2026: Dip_Watch (Chartink "Dip_Watch", leader-dip-watchlist) added as a third buy scanner.
 # Each widget now shows its scanner's name as its title, so tables are named
 # by the title text above them (match_names). Position is only a fallback.
 # Oct 2026: the dashboard's widgets were reordered and position-based naming

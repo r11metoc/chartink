@@ -41,7 +41,7 @@ import breakout_sim as bs
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = ROOT / "data" / "model" / "ranker.json"
 
-SCANNERS = ["63_30_daily", "Bullish_Scanner", "Wkly_upswing"]
+SCANNERS = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "Wkly_upswing"]
 CAPS = ["Largecap", "Midcap", "Smallcap"]
 NUMERIC = list(bs.FEATURE_COLUMNS)
 FEATURES = NUMERIC + [f"sc_{s}" for s in SCANNERS] + [f"cap_{c}" for c in CAPS]

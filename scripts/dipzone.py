@@ -391,7 +391,7 @@ def new_events(conn, states: list[dict], now: datetime) -> list[tuple[str, dict,
     return fresh
 
 
-SHORT = {"63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Wkly_upswing": "Weekly"}
+SHORT = {"63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "Wkly_upswing": "Weekly"}
 
 
 def format_alerts(fresh: list[tuple[str, dict, str]]) -> str | None:
