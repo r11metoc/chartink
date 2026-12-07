@@ -1,0 +1,51 @@
+from datetime import datetime
+import sqlite3
+import numpy as np
+import pandas as pd
+import breadth
+
+
+def _frame(closes, vol=100_000):
+    idx = pd.bdate_range("2026-01-01", periods=len(closes))
+    c = pd.Series(closes, index=idx, dtype=float)
+    return pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": float(vol)})
+
+
+def test_compute_counts_stocks_above_40_day_average():
+    up = _frame(np.linspace(100, 200, 60))
+    down = _frame(np.linspace(200, 100, 60))
+    thin = _frame(np.linspace(100, 200, 60), vol=1_000)   # too little volume: not counted
+    b = breadth.compute({"UP": up, "DOWN": down, "THIN": thin})
+    assert b["n"].iloc[-1] == 2
+    assert b["t40"].iloc[-1] == 50.0
+    assert len(b) == 21   # only days with a 40-day average
+
+
+def test_gate_blocks_weak_market_only_after_start():
+    assert breadth.gate_reason(None, "2026-12-08") is None
+    assert breadth.gate_reason(55.0, "2026-12-08") is None
+    assert "weak market" in breadth.gate_reason(31.0, "2026-12-08")
+    assert breadth.gate_reason(31.0, "2026-11-20") is None   # earlier paper trades unchanged
+
+
+def test_t40_on_uses_recent_reading_only():
+    h = pd.DataFrame({"t40": [30.0, 60.0]}, index=pd.to_datetime(["2026-12-01", "2026-12-02"]))
+    assert breadth.t40_on(h, "2026-12-02") == 60.0
+    assert breadth.t40_on(h, "2026-12-03") == 60.0
+    assert breadth.t40_on(h, "2026-12-20") is None
+
+
+def test_update_writes_completed_days_and_skips_when_current(tmp_path, monkeypatch):
+    monkeypatch.setattr(breadth, "SEED", tmp_path / "none.csv")
+    conn = sqlite3.connect(":memory:")
+    frames = {"A": _frame(np.linspace(100, 200, 60)), "B": _frame(np.linspace(200, 100, 60))}
+    last = frames["A"].index[-1]
+    calls = []
+    def fetch(symbols, start):
+        calls.append(1)
+        return frames
+    now = datetime(last.year, last.month, last.day, 16, 0)
+    assert breadth.update(conn, now, fetch) > 0
+    assert breadth.update(conn, now, fetch) == 0 and len(calls) == 1
+    v = breadth.view(breadth.history(conn))
+    assert v["t40"] == 50.0 and v["open"] is True

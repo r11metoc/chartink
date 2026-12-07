@@ -451,9 +451,25 @@ function renderToday(d, part) {
     ${nc.differs.map((t) => `<div class="row"><div><div class="sym">${esc(t.symbol)}${scanTag(t.scanner)}</div>
       <div class="meta">Nifty rule sold ${fmtDate(t.nifty_exit)} · bot: ${t.bot === "holding" ? "still holding" : SELL[t.bot] || esc(t.bot)}</div></div>
       <div class="num"><div class="chg ${cls(t.nifty_ret)}">${pct(t.nifty_ret)}</div><div class="tiny ${cls(t.bot_ret)}">bot ${pct(t.bot_ret)}</div></div></div>`).join("")}</details>` : "";
+  const bd = d.breadth;
+  const bdSpark = (() => {
+    if (!bd || !bd.hist || bd.hist.t40.length < 2) return "";
+    const v = bd.hist.t40, W = 320, H = 60, p = 4, n = v.length;
+    const X = (i) => p + (i * (W - 2 * p)) / (n - 1), Y = (x) => H - p - (x / 100) * (H - 2 * p);
+    const pts = v.map((x, i) => `${X(i).toFixed(1)},${Y(x).toFixed(1)}`).join(" ");
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:6px 0 2px" role="img" aria-label="% of stocks above their 40-day average, last ${n} sessions">
+      <line x1="${p}" x2="${W - p}" y1="${Y(bd.gate).toFixed(1)}" y2="${Y(bd.gate).toFixed(1)}" stroke="var(--down)" stroke-width="1" stroke-dasharray="4 3"/>
+      <polyline points="${pts}" fill="none" stroke="var(--hold)" stroke-width="1.8"/></svg>
+      <div class="tiny meta">Last ${n} sessions · dashed line = ${bd.gate}% buy line</div>`;
+  })();
+  const breadthCard = bd ? `<section class="card"><h2>Market breadth <small>${fmtDate(bd.date)}</small></h2>
+    <div class="row"><div><div class="sym">${bd.t40.toFixed(0)}% of stocks above their 40-day average</div>
+      <div class="meta">${bd.open ? "New buys allowed" : "New buys paused"} (line ${bd.gate}%) · up 4%+: ${bd.up4} · down 4%+: ${bd.dn4} · 10-day ratio ${bd.r10 ?? "–"}</div></div>
+      <div class="num"><div class="chg ${bd.open ? "up" : "down"}">${bd.open ? "BUY OK" : "PAUSE"}</div></div></div>
+    ${bdSpark}</section>` : "";
   if (part === "holdings") return summary + doneCard + holdings + soldCard + ncCard;
-  if (part === "market") return renderMarket(d, true) + resultsCard + healthCard;
-  return summary + todo + scanCard;
+  if (part === "market") return breadthCard + renderMarket(d, true) + resultsCard + healthCard;
+  return summary + breadthCard + todo + scanCard;
 }
 
 const mlTag = (d, x) => (x.ml != null && d.ml ? ` · ML ${x.ml}${d.ml.on ? "" : " (off)"}` : "");

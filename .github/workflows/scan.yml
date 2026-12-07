@@ -136,6 +136,8 @@ jobs:
           python import_backtest.py
           # Yahoo hiccups shouldn't cost the scan; the dashboard falls back to scan prices.
           python refresh_prices.py || echo "Price refresh failed, using scan prices."
+          # Market breadth (% of stocks above their 40-day average) for the buy gate.
+          python breadth.py || echo "Breadth refresh failed, buys not gated by it today."
           # BSE results calendar for the Today page's result-date warnings.
           python market.py || echo "Results calendar failed."
           # Fundamentals of every scanner stock (Yahoo, cached 30 days) for the Valuepick check.

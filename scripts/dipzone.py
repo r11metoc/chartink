@@ -11,6 +11,8 @@ Wkly_upswing):
 2. exit : sell at the next open after a close below the 30-day EMA,
           a 15% stop below the buy price, or after 250 sessions (~1 year).
 The trigger (the candle's high) is kept for display only.
+Market gate (7 Dec 2026, breadth.py): no buy when fewer than 40% of stocks
+were above their 40-day average on the signal day.
 Filters: Wkly_upswing only when daily ATR(14) < 4% of the close;
 63_30_daily only within 10% of the 52-week high. Signals another scanner
 also flagged in the 10 days before are tagged "confirmed".
@@ -28,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 import breakout_sim as bs
+import breadth
 import db
 from slot_gate import IST
 
@@ -223,6 +226,11 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
     nifty = paper._frame(conn, "^NSEI", lookback)
     nflags = nifty_sell_flags(_completed(nifty, now)) if len(nifty) > NIFTY_RULE_EMA else None
     model = _ranker()
+    try:
+        bhist = breadth.history(conn)
+    except Exception as e:  # breadth is a filter, never a reason to stop the run
+        print(f"  breadth unavailable ({e}), buys not gated")
+        bhist = None
     out = []
     # One pending buy per scanner + stock. Holdings don't block a new signal
     # here: apply_slots() decides (one position per stock, 15 slots), as in the
@@ -257,6 +265,12 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
         if not passes_filter(scanner, base["dist_52w_high"], base["atr_pct"]):
             out.append({**base, "status": "skipped", "trigger": sig["trigger"],
                         "why": skip_reason(scanner, base["dist_52w_high"], base["atr_pct"])})
+            continue
+        sig_day = df.index[sig["end_pos"]]
+        base["t40"] = breadth.t40_on(bhist, sig_day)
+        why = breadth.gate_reason(base["t40"], sig_day)
+        if why:
+            out.append({**base, "status": "skipped", "trigger": sig["trigger"], "why": why})
             continue
         st = live_sim(df, sig, scanner)
         if st["status"] == "waiting for breakout" and len(raw) > len(df):

@@ -22,6 +22,7 @@ import math
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import breadth
 import db
 import dipzone
 import fundamental_scan
@@ -337,6 +338,15 @@ def rule_outcome(states: list[dict]) -> dict[tuple[str, str], str]:
     return out
 
 
+def _breadth(conn) -> dict | None:
+    """Market breadth card (Stockbee style) and the buy gate."""
+    try:
+        return breadth.view(breadth.history(conn))
+    except Exception as e:  # the app still builds without it
+        print(f"  breadth view failed: {e}")
+        return None
+
+
 def main() -> int:
     conn = db.connect()
     latest_run, last_scan = conn.execute("SELECT id, run_at FROM runs ORDER BY id DESC LIMIT 1").fetchone()
@@ -374,6 +384,7 @@ def main() -> int:
         "market": market.pulse(conn, momentum),
         "events": market.upcoming_results(conn, watch),
         "dip": dipzone.dashboard_view(states),
+        "breadth": _breadth(conn),
         "performance": _performance(),
         "ml": _ml(),
         "fundscan": fundamental_scan.view(),
