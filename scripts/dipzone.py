@@ -69,7 +69,13 @@ NIFTY_RULE_DAYS = 3
 NEAR_HIGH_PCT: dict[str, float] = {}  # scanner -> only take signals within this % of the 52-week high
 CONFIRM_DAYS = 10     # another scanner within this many days before = confirmed
 HISTORY_DAYS = 400    # calendar days of prices needed for the 52-week high
-START = "2026-09-25"  # live signals from this date are tracked
+# 9 Dec 2026: fresh paper book. Trades signalled 25 Sep - 8 Dec ran under the
+# old rules (two scanners, no breadth filter, no cold-streak pause; 26 closed,
+# 23% won, avg -4.0%, 24 of them bought with t40 < 40). They stay in the
+# database (and git history) but the app and the paper book start here, the
+# first day every current rule applies. The cold-streak pool uses backtest
+# trades before this date (streak.combined).
+START = "2026-12-09"  # live signals from this date are tracked
 ALERT_DAYS = 4        # only alert on events this recent (no flood on the first run)
 STAKE = 100_000
 MARKET_CLOSE = (15, 30)
