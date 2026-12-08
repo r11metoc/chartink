@@ -25,6 +25,8 @@ New highs vs new lows and RS rating (9 Dec 2026, idea from the Breadth Ledger
 at markets.manasarora.com). From the same daily download (now ~15 months):
 - hilo: per day, liquid stocks making a new 1-month / 6-month / 52-week high
   (today's high above the prior 21 / 126 / 252 sessions' highs) or low.
+- mbm: % of liquid stocks above their 10-day and 50-day averages (the two
+  lines of Chartink's 'MBM 2.0' widget), with a one-line reading.
 - rs: RS rating 1-99 per stock (MarketSmith style: 12-month performance, the
   latest quarter weighted double), ranked within the liquid universe.
 Display only. Backtest (3 scanners, 2019-26): higher-RS signals earned more
@@ -55,6 +57,7 @@ HILO_SCHEMA = """CREATE TABLE IF NOT EXISTS hilo (
     h52 INTEGER, l52 INTEGER)"""
 RS_SCHEMA = """CREATE TABLE IF NOT EXISTS rs (symbol TEXT PRIMARY KEY, rating INTEGER, date TEXT)"""
 META_SCHEMA = """CREATE TABLE IF NOT EXISTS breadth_meta (key TEXT PRIMARY KEY, value TEXT)"""
+MBM_SCHEMA = """CREATE TABLE IF NOT EXISTS mbm (date TEXT PRIMARY KEY, t10 REAL, t50 REAL)"""
 HILO_SPANS = {"1m": 21, "6m": 126, "52": 252}
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS breadth (
@@ -203,6 +206,55 @@ def compute_hilo(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return d[(d["n"] > 0) & ready]
 
 
+def compute_mbm(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """MBM-style magnitude: % of liquid stocks above their 10-day and 50-day
+    simple averages, per day (as Chartink's 'MBM 2.0' widget draws)."""
+    if not frames:
+        return pd.DataFrame(columns=["t10", "t50"])
+    c, _, _, liq = _frames_to_panels(frames)
+    n = liq.sum(axis=1)
+    out = pd.DataFrame({k: (100 * ((c > c.rolling(w, min_periods=w).mean()) & liq).sum(axis=1) / n.where(n > 0)).round(1)
+                        for k, w in (("t10", 10), ("t50", 50))})
+    ready = c.rolling(50, min_periods=50).mean().notna().sum(axis=1) >= 0.5 * c.notna().sum(axis=1)
+    return out[(n > 0) & ready].dropna()
+
+
+def read_mbm(m: pd.DataFrame) -> dict | None:
+    """One reading of the two MBM lines (fast = above 10-day, slow = above 50-day)."""
+    if m is None or len(m) < 6:
+        return None
+    f, s = m["t10"], m["t50"]
+    f0, s0 = float(f.iloc[-1]), float(s.iloc[-1])
+    crossed_up = any(f.iloc[i] > s.iloc[i] and f.iloc[i - 1] <= s.iloc[i - 1] for i in range(-5, 0))
+    drop5 = float(f.iloc[-6]) - f0
+    if f0 < 20 and s0 < 25:
+        label, action = "Washout", "Almost everything has been sold: don't panic-sell, get the watchlist ready."
+    elif crossed_up and s0 < 45:
+        label, action = "Rebound starting", "The fast line crossed above the slow one from low levels: new buys are fine again."
+    elif f0 > 80:
+        label, action = "Overheated", "Most stocks are stretched above their 10-day average: don't chase, expect a pullback."
+    elif drop5 >= 20 and s0 >= 55:
+        label, action = "Pullback in an uptrend", "A short dip while the trend holds: usually a dip, not a trend change."
+    elif f0 >= s0 and s0 >= 50:
+        label, action = "Healthy uptrend", "Short- and medium-term breadth both positive: normal buying."
+    elif f0 < s0 and s0 < 40:
+        label, action = "Weak", "Fewer stocks above both averages: be selective."
+    else:
+        label, action = "Neutral", "No extreme either way: trade normally."
+    return {"label": label, "action": action, "t10": round(f0, 1), "t50": round(s0, 1)}
+
+
+def view_mbm(conn, days: int = 120) -> dict | None:
+    ensure(conn)
+    d = pd.read_sql_query("SELECT * FROM mbm ORDER BY date", conn)
+    if d.empty:
+        return None
+    r = read_mbm(d.set_index("date"))
+    d = d.tail(days)
+    return {"date": d["date"].iloc[-1], **(r or {}),
+            "hist": {"d": d["date"].tolist(), "t10": d["t10"].tolist(), "t50": d["t50"].tolist()}}
+
+
 def compute_rs(frames: dict[str, pd.DataFrame]) -> pd.Series:
     """RS rating 1-99 on the last day: 0.4 x latest quarter + 0.2 x each of the
     three before it (63-session quarters), ranked across liquid stocks."""
@@ -222,6 +274,7 @@ def ensure(conn) -> None:
     conn.execute(HILO_SCHEMA)
     conn.execute(RS_SCHEMA)
     conn.execute(META_SCHEMA)
+    conn.execute(MBM_SCHEMA)
     conn.execute(SCHEMA)
     if conn.execute("SELECT COUNT(*) FROM breadth").fetchone()[0] == 0 and SEED.exists():
         seed = pd.read_csv(SEED)
@@ -267,6 +320,10 @@ def update(conn, now: datetime, fetch=None) -> int:
         conn.executemany("INSERT OR REPLACE INTO hilo VALUES (?,?,?,?,?,?,?,?)",
                          [(d.date().isoformat(), *[int(x) for x in r]) for d, r in
                           hl[["n", "h1m", "l1m", "h6m", "l6m", "h52", "l52"]].iterrows()])
+        mb = compute_mbm(frames)
+        mb = mb[mb.index < today] if (now.hour, now.minute) < MARKET_CLOSE else mb
+        conn.executemany("INSERT OR REPLACE INTO mbm VALUES (?,?,?)",
+                         [(d.date().isoformat(), float(r.t10), float(r.t50)) for d, r in mb.iterrows()])
         rs = compute_rs({s: f[f.index < today] if (now.hour, now.minute) < MARKET_CLOSE else f
                          for s, f in frames.items()})
         if len(rs):

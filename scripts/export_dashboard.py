@@ -408,6 +408,7 @@ def main() -> int:
         "breadth": _breadth(conn),
         "streak": _streak(),
         "hilo": _safe(lambda: breadth.view_hilo(conn), "highs/lows"),
+        "mbm": _safe(lambda: breadth.view_mbm(conn), "MBM"),
         "rs": _safe(lambda: breadth.rs_map(conn, shown), "RS ratings") or {},
         "performance": _performance(),
         "ml": _ml(),

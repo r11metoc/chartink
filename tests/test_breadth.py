@@ -157,3 +157,16 @@ def test_hilo_view_and_rs_map_from_db():
     assert v["date"] == "2026-12-08" and v["rows"][2] == {"span": "52 weeks", "highs": 1, "lows": 6}
     assert v["heat"]["score"] == [20.0, -20.0]
     assert breadth.rs_map(conn, ["AAA", "ZZZ"]) == {"AAA": 92}
+
+
+def test_mbm_lines_and_reading():
+    m = breadth.compute_mbm(_frames(n_days=120))
+    last = m.iloc[-1]
+    assert last["t10"] == 50.0 and last["t50"] == 50.0      # 3 risers of 6 above both averages
+    idx = pd.date_range("2026-11-01", periods=8)
+    wash = pd.DataFrame({"t10": [30, 25, 20, 15, 12, 10, 9, 8], "t50": [30, 28, 25, 22, 20, 18, 16, 15]}, index=idx)
+    assert breadth.read_mbm(wash)["label"] == "Washout"
+    up = pd.DataFrame({"t10": [20, 22, 25, 28, 35, 42, 45, 48], "t50": [35, 35, 35, 36, 36, 37, 38, 39]}, index=idx)
+    assert breadth.read_mbm(up)["label"] == "Rebound starting"
+    hot = pd.DataFrame({"t10": [70, 75, 80, 82, 85, 86, 88, 90], "t50": [60] * 8}, index=idx)
+    assert breadth.read_mbm(hot)["label"] == "Overheated"
