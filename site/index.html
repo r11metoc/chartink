@@ -470,11 +470,16 @@ function renderToday(d, part) {
       ${mm.notes.map((n) => `<div class="tiny meta">• ${esc(n)}</div>`).join("")}
       <div class="tiny meta">Reading only, from Chartink's widget; the buy line above is what pauses buys.</div></div>
       <div class="num"><div class="chg ${mmCls}">${mm.score}/${mm.max || 4}</div></div></div>` : "";
+  const sk = d.streak;
+  const skBlock = sk ? `<div class="row"><div><div class="sym">Signals working: ${sk.won} of the last ${sk.n} won (${Math.round(sk.rate * 100)}%)</div>
+      <div class="meta"><b>${sk.cold ? "Running cold: new buys paused until breakouts work again" : "Running warm: new buys allowed"}</b> · pause below ${Math.round(sk.min * 100)}% · avg ${sk.avg > 0 ? "+" : ""}${sk.avg}% a trade</div>
+      <div class="tiny meta">Every scanner signal counts, bought or not. Holdings keep their normal exits.</div></div>
+      <div class="num"><div class="chg ${sk.cold ? "down" : "up"}">${sk.cold ? "COLD" : "WARM"}</div></div></div>` : "";
   const breadthCard = bd && (bd.t40 != null || mm) ? `<section class="card"><h2>Market breadth <small>${fmtDate(bd.date || (mm && mm.date))}</small></h2>
     ${bd.t40 != null ? `<div class="row"><div><div class="sym">${bd.t40.toFixed(0)}% of stocks above their 40-day average</div>
       <div class="meta">${bd.open ? "New buys allowed" : "New buys paused"} (line ${bd.gate}%) · up 4%+: ${bd.up4} · down 4%+: ${bd.dn4} · 10-day ratio ${bd.r10 ?? "–"}</div></div>
       <div class="num"><div class="chg ${bd.open ? "up" : "down"}">${bd.open ? "BUY OK" : "PAUSE"}</div></div></div>
-    ${bdSpark}` : ""}${mmBlock}</section>` : "";
+    ${bdSpark}` : ""}${skBlock}${mmBlock}</section>` : "";
   if (part === "holdings") return summary + doneCard + holdings + soldCard + ncCard;
   if (part === "market") return breadthCard + renderMarket(d, true) + resultsCard + healthCard;
   return summary + breadthCard + todo + scanCard;

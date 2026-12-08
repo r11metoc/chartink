@@ -349,6 +349,17 @@ def _breadth(conn) -> dict | None:
         return None
 
 
+def _streak() -> dict | None:
+    """Cold-streak reading for the Market tab (streak.py)."""
+    try:
+        import streak
+        pool = dipzone.LAST_STREAK.get("pool")
+        return None if pool is None else streak.view(pool, datetime.now(IST).date())
+    except Exception as e:  # the app still builds without it
+        print(f"  streak view failed: {e}")
+        return None
+
+
 def main() -> int:
     conn = db.connect()
     latest_run, last_scan = conn.execute("SELECT id, run_at FROM runs ORDER BY id DESC LIMIT 1").fetchone()
@@ -387,6 +398,7 @@ def main() -> int:
         "events": market.upcoming_results(conn, watch),
         "dip": dipzone.dashboard_view(states),
         "breadth": _breadth(conn),
+        "streak": _streak(),
         "performance": _performance(),
         "ml": _ml(),
         "fundscan": fundamental_scan.view(),

@@ -13,6 +13,8 @@ Wkly_upswing):
 The trigger (the candle's high) is kept for display only.
 Market gate (7 Dec 2026, breadth.py): no buy when fewer than 40% of stocks
 were above their 40-day average on the signal day.
+Cold-streak gate (9 Dec 2026, streak.py): no buy while fewer than 35% of the
+last 20 closed signal trades won; those signals are still followed on paper.
 Filters: Wkly_upswing only when daily ATR(14) < 4% of the close;
 63_30_daily only within 10% of the 52-week high. Signals another scanner
 also flagged in the 10 days before are tagged "confirmed".
@@ -32,6 +34,7 @@ import pandas as pd
 import breakout_sim as bs
 import breadth
 import db
+import streak
 from slot_gate import IST
 
 # 13 Nov 2026: exit on a close below the 30-day EMA (was the 50-day simple
@@ -285,8 +288,36 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
             if nflags is not None:
                 sh = live_sim(df, sig, scanner, nflags)
                 st["shadow"] = {k: sh.get(k) for k in ("status", "exit_date", "exit", "ret")}
-        out.append({**base, **st, "last_close": float(df["Close"].iloc[-1]), "last_date": df.index[-1]})
-    return apply_slots(out)
+        out.append({**base, **st, "sig_day": sig_day, "last_close": float(df["Close"].iloc[-1]), "last_date": df.index[-1]})
+    return apply_slots(cold_gate(out))
+
+
+LAST_STREAK: dict = {}   # the pool behind the last cold_gate() call, for the app
+
+
+def cold_gate(states: list[dict]) -> list[dict]:
+    """Skip new buys while the bot is running cold (streak.py). The pool is
+    built before anything is skipped, so paused signals keep counting."""
+    try:
+        pool = streak.combined(states, START)
+    except Exception as e:  # a filter, never a reason to stop the run
+        print(f"  streak unavailable ({e}), buys not gated by it")
+        return states
+    LAST_STREAK["pool"] = pool
+    for s in states:
+        if "entry_date" not in s and s.get("status") != "waiting for breakout":
+            continue
+        day = s.get("sig_day", s["date"])
+        r = streak.reading(pool, day)
+        why = streak.gate_reason(r, day)
+        if not why:
+            continue
+        s["shadow_ret"] = s.get("ret")
+        for k in ("entry_date", "entry", "stop", "target", "exit_date", "exit", "ret", "now", "ma",
+                  "sell_signal", "sell_why", "sessions_left", "signal_date", "gap", "path", "shadow", "valid_until"):
+            s.pop(k, None)
+        s["status"], s["why"] = "skipped", why
+    return states
 
 
 def trade_path(df: pd.DataFrame, signal_pos: int, exit_date=None, before: int = 10, after: int = 3) -> dict:

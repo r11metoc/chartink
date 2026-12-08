@@ -23,6 +23,7 @@ Writes:
   reports/stock_outcomes.md          the report
   data/model/performance.json        the backtest the app shows (committed)
   data/model/ranker.json, reports/ml_ranker.md   the ML ranker (committed)
+  data/model/streak_trades.csv       history for the cold-streak gate (committed)
   data/model/stock_outcomes.csv      one row per trade (not committed)
   data/model/stock_summary.csv       one row per scanner x stock (not committed)
 
@@ -258,6 +259,13 @@ def main() -> int:
     t.to_csv(TRADES_CSV, index=False)
     s.to_csv(SUMMARY_CSV, index=False)
     dt = dipzone.backtest_trades(hits, prices, idx.get("^NSEI"), features=True)
+    try:  # history for the cold-streak gate (streak.py)
+        import breadth
+        import db
+        import streak
+        print(f"Streak pool: {streak.save_pool(dt, breadth.history(db.connect()))} signal trades")
+    except Exception as e:
+        print(f"  streak pool not rebuilt: {e}")
     # ML ranker: walk-forward test, weekly retrain; it orders same-day buys
     # in the official backtest (out-of-sample scores) only when it passed.
     model, oos = ranker.train(dt)

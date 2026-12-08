@@ -9,4 +9,5 @@ data/screener_cache.json
 # Weekly retrain by-products (rebuilt every Saturday; only performance.json
 # and ranker.json are kept in the repo)
 data/model/*.csv
+!data/model/streak_trades.csv
 data/model/*.csv.gz
