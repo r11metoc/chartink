@@ -14,7 +14,12 @@ from datetime import datetime, timedelta, timezone
 import db
 
 IST = timezone(timedelta(hours=5, minutes=30))
-SLOTS = ("10:00", "13:00", "15:00")  # IST, changed from 09:23/12:23/15:23 on 9 Nov 2026
+# IST. 9 Dec 2026: 09:20 (records the buys / sells at the open), 11:00, 13:00 and
+# 14:45 (intraday previews: signals still forming), 15:45 (the main run, after the
+# 15:30 close: final signals on completed candles for tomorrow's open, and the
+# daily breadth / Stockbee / highs-lows / RS download for the same evening).
+# Was 10:00 / 13:00 / 15:00 (from 9 Nov 2026).
+SLOTS = ("09:20", "11:00", "13:00", "14:45", "15:45")
 # Each slot stays open until the next one starts (the last until 20:00), so a
 # scheduled run that GitHub starts hours late still scans. With a 90-minute
 # window most slots were missed in Oct 2026 (no scan at all on some days).
