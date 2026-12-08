@@ -124,7 +124,9 @@ jobs:
       # Screener company-page figures stay out of the public repo: GitHub's Actions cache.
       - uses: actions/cache/restore@v4
         with:
-          path: data/screener_cache.json
+          path: |
+            data/screener_cache.json
+            data/screener_screens.json
           key: screener-${{ github.run_id }}
           restore-keys: screener-
 
@@ -142,11 +144,15 @@ jobs:
           python market.py || echo "Results calendar failed."
           # Fundamentals of every scanner stock (Yahoo, cached 30 days) for the Valuepick check.
           python update_fundamentals.py || echo "Fundamentals refresh failed, alerts go out without them."
+          # Your public Screener screens (Hitting_Highs) for the Fundamentals tab; figures stay private.
+          python screener_screens.py || echo "Screener screens not read, the app keeps the last copy."
 
       - uses: actions/cache/save@v4
-        if: always() && hashFiles('data/screener_cache.json') != ''
+        if: always() && (hashFiles('data/screener_cache.json') != '' || hashFiles('data/screener_screens.json') != '')
         with:
-          path: data/screener_cache.json
+          path: |
+            data/screener_cache.json
+            data/screener_screens.json
           key: screener-${{ github.run_id }}
 
       - name: Run scan

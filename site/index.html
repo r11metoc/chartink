@@ -842,9 +842,20 @@ document.addEventListener("click", async (e) => {
   } finally { b.disabled = false; }
 });
 
+function renderScreens(d) {
+  return (d.screens || []).map((s) => {
+    const rows = s.stocks.map((x) => `<div class="row"><div><div class="sym">${esc(x.name)}${x.rs != null ? `<span class="tag" style="color:${x.rs >= 80 ? "var(--up)" : x.rs < 40 ? "var(--down)" : "var(--muted)"}">RS ${x.rs}</span>` : ""}${x.scanner ? '<span class="tag" style="color:var(--up)">on a scanner</span>' : ""}${x.held ? '<span class="tag" style="color:var(--up)">held</span>' : ""}</div>
+        <div class="meta">${esc(x.code)}</div></div>
+      <div class="num"><a class="tiny" href="https://www.screener.in/company/${encodeURIComponent(x.code)}/" target="_blank" rel="noopener">Screener ›</a></div></div>`).join("");
+    return `<details class="card" open><summary>${esc(s.screen)} <span class="meta">${s.stocks.length} stocks · Screener · ${fmtWhen(s.fetched_at)}</span></summary>
+      ${rows || `<div class="empty">No stocks pass this screen right now.</div>`}
+      <div class="tiny meta" style="padding:8px 14px 12px;white-space:normal">Read automatically from your public Screener screen (refreshed every few hours). Figures stay on Screener: <a href="${esc(s.url)}" target="_blank" rel="noopener">open the screen ›</a>. Watchlist only: it never changes a buy or sell.</div></details>`;
+  }).join("");
+}
+
 function renderFundScan(d) {
   const f = d.fundscan;
-  if (!f) return `<section class="card"><div class="empty">No Screener export yet. Upload one under More → Upload.</div></section>`;
+  if (!f) return renderScreens(d) + `<section class="card"><div class="empty">No Screener export yet. Upload one under More → Upload.</div></section>`;
   const all = f.stocks;
   const groups = { Shortlist: (x) => /^Shortlist(?! -)/.test(x.verdict), "Check flags": (x) => x.verdict.startsWith("Shortlist -"), Maybe: (x) => x.verdict.startsWith("Maybe"),
                    "Your screen ✓": (x) => x.screen.ok, All: () => true };
@@ -866,7 +877,7 @@ function renderFundScan(d) {
       <div class="num"><div><b>${x.score == null ? "–" : Math.round(x.score)}</b></div><div class="tiny">Valuepick</div></div></summary>
       ${why ? `<div class="meta" style="padding-top:6px">${why}</div>` : ""}</details>`;
   }).join("");
-  return chips + `<section class="card"><h2>Fundamental scan <small>${all.length} stocks</small></h2>
+  return renderScreens(d) + chips + `<section class="card"><h2>Fundamental scan <small>${all.length} stocks</small></h2>
     <details class="about"><summary>How it's scored ▾</summary><div class="note">Every stock in your latest Screener export, scored with your Valuepick logic: Shortlist ≥ 65 with no red flags, Check flags = ≥ 65 but with red flags, Maybe ≥ 50.
     The screen tag is your main screen; ? means the export lacks some of its columns (add P/E, Debt to equity, Pledged percentage and YOY Quarterly profit growth to your Screener screen to check them all).
     Separate from the Chartink scan. Tap a stock for flags and failed checks.${f.asof ? " Latest export " + fmtDate(f.asof) + "." : ""}</div></details>

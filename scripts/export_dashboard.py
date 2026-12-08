@@ -28,6 +28,7 @@ import dipzone
 import fundamental_scan
 import health
 import market
+import screener_screens
 from live_signals import live_hit_date
 from notify import _col, _num, _price
 from slot_gate import IST, SLOTS
@@ -410,6 +411,9 @@ def main() -> int:
         "hilo": _safe(lambda: breadth.view_hilo(conn), "highs/lows"),
         "mbm": _safe(lambda: breadth.view_mbm(conn), "MBM"),
         "rs": _safe(lambda: breadth.rs_map(conn, shown), "RS ratings") or {},
+        "screens": _safe(lambda: screener_screens.view(
+            breadth.rs_map(conn), {r["symbol"] for g in scanners for r in g["rows"]},
+            {s["symbol"] for s in states if s.get("status") == "holding"}), "Screener screens") or [],
         "performance": _performance(),
         "ml": _ml(),
         "fundscan": fundamental_scan.view(),
