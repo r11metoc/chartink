@@ -50,6 +50,8 @@
   .sym { font-weight: 650; }
   .meta { color: var(--muted); font-size: 12.5px; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .row > div:first-child { min-width: 0; }
+  .row > div:first-child .tiny { white-space: normal; }
   .chg { font-weight: 650; }
   .up { color: var(--up); } .down { color: var(--down); }
   .pill { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 8px; letter-spacing: .02em; }
@@ -314,6 +316,12 @@ function renderSectors(d) {
 
 const SHORT = { "63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Wkly_upswing": "Weekly" };
 const scanTag = (n) => `<span class="tag">${esc(SHORT[n] || n)}</span>`;
+const rsTag = (sym) => {
+  const r = state.data && state.data.rs ? state.data.rs[sym] : null;
+  if (r == null) return "";
+  const c = r >= 80 ? "var(--up)" : r < 40 ? "var(--down)" : "var(--muted)";
+  return `<span class="tag" style="color:${c}" title="RS rating 1-99: 12-month strength vs all NSE stocks, latest quarter counts double (info only)">RS ${r}</span>`;
+};
 const fundTag = (f) => {
   if (!f || !f.screen || !f.screen.checked) return "";
   const sc = f.screen, tip = [...(sc.fails || []), ...(sc.unknown || []).map((u) => u + " not checked"),
@@ -349,6 +357,70 @@ function renderMarket(d, open) {
     <div class="meta" style="font-size:11.5px">Context only: a market-trend filter didn't improve your backtest, so it never changes a buy or sell.</div></div></details>`;
 }
 
+function renderHilo(d) {
+  const h = d.hilo;
+  if (!h) return "";
+  const max = Math.max(1, ...h.rows.map((r) => Math.max(r.highs, r.lows)));
+  const bar = (v, col, right) => `<div style="height:10px;border-radius:3px;background:${col};width:${(v / max * 100).toFixed(1)}%;margin-${right ? "left" : "right"}:auto"></div>`;
+  const rows = h.rows.map((r) => `<div style="display:grid;grid-template-columns:2.4em minmax(0,1fr) 5.5em minmax(0,1fr) 2.4em;gap:6px;align-items:center;font-size:12.5px">
+      <b class="down" style="text-align:right">${r.lows}</b>${bar(r.lows, "var(--down)", true)}
+      <span class="meta" style="text-align:center">${r.span}</span>${bar(r.highs, "var(--up)", false)}<b class="up">${r.highs}</b></div>`).join("");
+  const s = h.heat.score, big = Math.max(5, ...s.map(Math.abs));
+  const tiles = s.map((v, i) => {
+    const a = Math.min(1, Math.abs(v) / big) * 0.85 + 0.15;
+    const col = v >= 0 ? "var(--up)" : "var(--down)";
+    return `<span title="${fmtDate(h.heat.d[i])}: 1-month highs minus lows = ${v > 0 ? "+" : ""}${v}% of stocks · 52-week highs ${h.heat.h52[i]}, lows ${h.heat.l52[i]}"
+      style="display:inline-block;width:11px;height:11px;margin:1px;border-radius:2px;background:color-mix(in srgb, ${col} ${Math.round(a * 100)}%, transparent)"></span>`;
+  }).join("");
+  const last = s[s.length - 1];
+  const read = last >= 5 ? "Broad strength: many more stocks at fresh highs than lows." : last <= -5 ? "Broad weakness: more fresh lows than highs - be careful with new buys."
+    : "Mixed: highs and lows roughly balanced.";
+  return `<section class="card"><h2>New highs vs new lows <small>${fmtDate(h.date)}</small></h2>
+    <div style="padding:0 14px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px">
+      <div class="meta" style="display:flex;justify-content:space-between"><span>◀ new lows</span><span>new highs ▶</span></div>${rows}
+      <div class="meta"><b>${read}</b> ${h.n} liquid stocks, intraday highs and lows.</div>
+      <div style="line-height:0;margin-top:4px">${tiles}</div>
+      <div class="tiny meta" style="white-space:normal">Last ${s.length} sessions, oldest first · green = more 1-month highs than lows, red = more lows · tap a square for the day. Context only: it never changes a buy or sell.</div>
+    </div></section>`;
+}
+
+function renderSizer() {
+  let v = {};
+  try { v = JSON.parse(localStorage.getItem("sizer") || "{}"); } catch { /* defaults */ }
+  const f = (id, label, val, step) => `<label class="meta" style="display:grid;gap:2px">${label}
+    <input id="${id}" type="number" inputmode="decimal" step="${step}" value="${val}" oninput="sizer()" style="font:inherit;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)"></label>`;
+  setTimeout(sizer, 0);
+  return `<details class="card"><summary>Position sizer <span class="meta">how many shares for your risk</span></summary>
+    <div style="padding:0 14px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+        ${f("sz_acct", "Account (₹)", v.acct ?? 1000000, 10000)}${f("sz_risk", "Risk per trade (%)", v.risk ?? 1, 0.25)}
+        ${f("sz_entry", "Entry price (₹)", v.entry ?? "", 0.05)}${f("sz_stop", "Stop (% or price)", v.stop ?? 15, 0.5)}
+      </div>
+      <div id="sz_out" class="meta"></div>
+      <div class="tiny meta" style="white-space:normal">A stop under 100 is read as a %, otherwise as a price. The bot's paper book uses a fixed ₹1L a trade with a 15% stop, sold earlier on a close below the 30-day EMA (average loss about 7%). Runs on your phone only; nothing is sent.</div>
+    </div></details>`;
+}
+window.sizer = function () {
+  const g = (id) => { const e = document.getElementById(id); return e && e.value !== "" ? Number(e.value) : null; };
+  const acct = g("sz_acct"), risk = g("sz_risk"), entry = g("sz_entry"), stop = g("sz_stop");
+  try { localStorage.setItem("sizer", JSON.stringify({ acct, risk, entry, stop })); } catch { /* fine */ }
+  const out = document.getElementById("sz_out");
+  if (!out) return;
+  if (!acct || !risk || !entry || stop == null) { out.innerHTML = "Enter the entry price to see the quantity."; return; }
+  const stopPx = stop < 100 && stop < entry ? entry * (1 - stop / 100) : stop;
+  const perShare = entry - stopPx;
+  if (!(perShare > 0)) { out.innerHTML = "<b class='down'>The stop must be below the entry.</b>"; return; }
+  const budget = acct * risk / 100;
+  let qty = Math.floor(budget / perShare);
+  const capQty = Math.floor(acct / entry);
+  const capped = qty > capQty;
+  qty = Math.min(qty, capQty);
+  const value = qty * entry;
+  out.innerHTML = `<div style="font-size:15px;color:var(--text)"><b>Buy ${qty.toLocaleString("en-IN")} shares</b> · ${lakh(value)} (${(value / acct * 100).toFixed(1)}% of the account)</div>
+    Stop ${money(stopPx)} (${(perShare / entry * 100).toFixed(1)}% below) · loss if stopped ${"₹" + Math.round(qty * perShare).toLocaleString("en-IN")} (${(qty * perShare / acct * 100).toFixed(2)}% of the account)
+    ${capped ? "<br><b>Capped: the account can't buy more than this.</b>" : ""}`;
+};
+
 const lakh = (v) => "₹" + (v / 100000).toFixed(2) + "L";
 
 function renderToday(d, part) {
@@ -374,11 +446,11 @@ function renderToday(d, part) {
   const held = Object.fromEntries(hold.map((h) => [h.symbol, h]));
   const waiting = Object.fromEntries(z.buy_list.map((b) => [b.symbol, b]));
   const actions = [
-    ...sells.map((h) => `<div class="row"><div><div class="sym">🔻 Sell ${esc(h.symbol)}${scanTag(h.scanner)}</div>
+    ...sells.map((h) => `<div class="row"><div><div class="sym">🔻 Sell ${esc(h.symbol)}${scanTag(h.scanner)}${rsTag(h.symbol)}</div>
         <div class="meta">At next open · closed below 30-day EMA ${money(h.ma)}</div></div>
         <div class="num chg ${cls(h.ret)}">${pct(h.ret)}</div></div>`),
     ...stops.map((b) => `<details class="row fs" style="display:block"><summary style="list-style:none;cursor:pointer">
-        <div class="sym">🟡 Buy ${esc(b.symbol)} at next open${scanTag(b.scanner)}${fundTag(b.fund)}${evTag(b.symbol)}</div>
+        <div class="sym">🟡 Buy ${esc(b.symbol)} at next open${scanTag(b.scanner)}${rsTag(b.symbol)}${fundTag(b.fund)}${evTag(b.symbol)}</div>
         <div class="meta">Signal ${fmtDate(b.signal)} · last ${money(b.level)} · SL 15% below the buy (≈ ${money(b.stop)})${mlTag(d, b)}</div></summary>
         ${b.fund ? `<div class="meta" style="padding-top:6px">Fundamentals${fundLine(b.fund)}</div>` : ""}
         <button class="linkbtn" data-open="${esc(b.symbol)}">Stock details ›</button></details>`),
@@ -388,10 +460,10 @@ function renderToday(d, part) {
   const resultsCard = !evRows.length ? "" : (`<section class="card"><h2>📅 Results coming <small>${evRows.length}</small></h2><div class="row"><div>
       <div class="meta">${evRows.map(([sym, e]) => `<b>${esc(sym)}</b> ${fmtDate(e.date)}${e.what !== "results" ? " (" + esc(e.what) + ")" : ""} · ${held[sym] ? "holding" : "to buy"}`).join(" · ")}</div></div><div></div></div></section>`);
   const done = [
-    ...bought.map((h) => `<div class="row"><div><div class="sym">🟢 Bought ${esc(h.symbol)}${scanTag(h.scanner)}${fundTag(h.fund)}</div>
+    ...bought.map((h) => `<div class="row"><div><div class="sym">🟢 Bought ${esc(h.symbol)}${scanTag(h.scanner)}${rsTag(h.symbol)}${fundTag(h.fund)}</div>
         <div class="meta">${fmtDate(h.entry_date)} at ${money(h.entry)} · SL ${money(h.stop)}</div></div>
         <div class="num chg ${cls(h.ret)}">${pct(h.ret)}</div></div>`),
-    ...soldNow.map((c) => `<div class="row"><div><div class="sym">${c.ret >= 0 ? "✅" : "🛑"} Sold ${esc(c.symbol)}${scanTag(c.scanner)}</div>
+    ...soldNow.map((c) => `<div class="row"><div><div class="sym">${c.ret >= 0 ? "✅" : "🛑"} Sold ${esc(c.symbol)}${scanTag(c.scanner)}${rsTag(c.symbol)}</div>
         <div class="meta">${fmtDate(c.exit_date)} at ${money(c.exit)} · ${SELL[c.reason] || esc(c.reason)}</div></div>
         <div class="num chg ${cls(c.ret)}">${pct(c.ret)}</div></div>`),
   ];
@@ -427,14 +499,14 @@ function renderToday(d, part) {
   const doneCard = done.length ? `<section class="card"><h2>Done this week <small>${done.length}</small></h2>${done.join("")}</section>` : "";
 
   const rows = [...hold].sort((a, b) => b.ret - a.ret).map((h) => `
-    <div class="row hrow"><div><div class="sym">${esc(h.symbol)}${scanTag(h.scanner)}${fundTag(h.fund)}${evTag(h.symbol)}${h.sell_signal ? ' <span class="pill SELL">SELL</span>' : ""}</div>
+    <div class="row hrow"><div><div class="sym">${esc(h.symbol)}${scanTag(h.scanner)}${rsTag(h.symbol)}${fundTag(h.fund)}${evTag(h.symbol)}${h.sell_signal ? ' <span class="pill SELL">SELL</span>' : ""}</div>
       <div class="meta">${money(h.entry)} → ${money(h.now)} · sell below ${money(h.ma)}</div></div>
       <div class="num"><div class="chg ${cls(h.ret)}">${pct(h.ret)}</div><div class="tiny ${cls(h.pnl)}">${rupees(h.pnl)}</div></div></div>`).join("");
   const holdings = `<section class="card"><h2>Holdings <small>${lakh(value)}</small></h2>
     ${rows || `<div class="empty">No open positions.</div>`}</section>`;
 
   const soldRows = sold.map((c) => `
-    <div class="row hrow"><div><div class="sym">${esc(c.symbol)}${scanTag(c.scanner)}</div>
+    <div class="row hrow"><div><div class="sym">${esc(c.symbol)}${scanTag(c.scanner)}${rsTag(c.symbol)}</div>
       <div class="meta">${money(c.entry)} → ${money(c.exit)} · ${fmtDate(c.exit_date)} · ${SELL[c.reason] || esc(c.reason)}</div></div>
       <div class="num"><div class="chg ${cls(c.ret)}">${pct(c.ret)}</div><div class="tiny ${cls(c.pnl)}">${rupees(c.pnl)}</div></div></div>`).join("");
   const soldCard = sold.length ? `<details class="card"><summary>Sold <span class="meta">${sold.length} · ${rupees(booked)}</span></summary>${soldRows}</details>` : "";
@@ -448,7 +520,7 @@ function renderToday(d, part) {
   const ncCard = nc ? `<details class="card"><summary>Nifty rule check <span class="meta">${rupees(nc.nifty.booked + nc.nifty.open - nc.bot.booked - nc.bot.open)} vs bot</span></summary>
     <div class="note">Same trades, but ${esc(nc.rule)}. Tracked only; the bot does not trade it.</div>
     ${ncRow("Bot rule", nc.bot)}${ncRow("With the Nifty rule", nc.nifty)}
-    ${nc.differs.map((t) => `<div class="row"><div><div class="sym">${esc(t.symbol)}${scanTag(t.scanner)}</div>
+    ${nc.differs.map((t) => `<div class="row"><div><div class="sym">${esc(t.symbol)}${scanTag(t.scanner)}${rsTag(t.symbol)}</div>
       <div class="meta">Nifty rule sold ${fmtDate(t.nifty_exit)} · bot: ${t.bot === "holding" ? "still holding" : SELL[t.bot] || esc(t.bot)}</div></div>
       <div class="num"><div class="chg ${cls(t.nifty_ret)}">${pct(t.nifty_ret)}</div><div class="tiny ${cls(t.bot_ret)}">bot ${pct(t.bot_ret)}</div></div></div>`).join("")}</details>` : "";
   const bd = d.breadth;
@@ -480,8 +552,8 @@ function renderToday(d, part) {
       <div class="meta">${bd.open ? "New buys allowed" : "New buys paused"} (line ${bd.gate}%) · up 4%+: ${bd.up4} · down 4%+: ${bd.dn4} · 10-day ratio ${bd.r10 ?? "–"}</div></div>
       <div class="num"><div class="chg ${bd.open ? "up" : "down"}">${bd.open ? "BUY OK" : "PAUSE"}</div></div></div>
     ${bdSpark}` : ""}${skBlock}${mmBlock}</section>` : "";
-  if (part === "holdings") return summary + doneCard + holdings + soldCard + ncCard;
-  if (part === "market") return breadthCard + renderMarket(d, true) + resultsCard + healthCard;
+  if (part === "holdings") return summary + doneCard + holdings + soldCard + ncCard + renderSizer();
+  if (part === "market") return breadthCard + renderHilo(d) + renderMarket(d, true) + resultsCard + healthCard;
   return summary + breadthCard + todo + scanCard;
 }
 
@@ -519,7 +591,7 @@ function renderJournal(d) {
   const why = (t) => t.reason === "average" ? `closed below the ${z.rule.exit_ma}-day EMA${t.ma ? " (" + money(t.ma) + ")" : ""}, sold at the next open`
     : t.reason === "slow" ? `not up ${z.rule.slow_min || 3}% after ${z.rule.slow_days || 15} sessions (time-out), sold at the next open`
     : t.reason === "stop" ? `hit the ${z.rule.stop}% stop-loss` : t.reason === "time" ? "held a year (time limit)" : esc(t.reason || "");
-  const cards = trades.map((t) => `<section class="card"><h2><span>${esc(t.symbol)}${scanTag(t.scanner)}</span>
+  const cards = trades.map((t) => `<section class="card"><h2><span>${esc(t.symbol)}${scanTag(t.scanner)}${rsTag(t.symbol)}</span>
       <small class="chg ${cls(t.ret)}">${pct(t.ret)} · ${rupees(t.pnl)}</small></h2>
     <div class="note" style="color:var(--text)">
       <b>Bought</b> ${fmtDate(t.entry_date)} at ${money(t.entry)}: signal ${fmtDate(t.signal)} on ${esc(SHORT[t.scanner] || t.scanner)},
@@ -1005,14 +1077,14 @@ function openStock(sym) {
     }
     if (b.sold.length) {
       book += `<section class="card"><h2>Sold <small>${b.sold.length}</small></h2>${b.sold.map((t) => `<div class="row hrow"><div>
-        <div class="sym">${fmtDate(t.entry_date)} → ${fmtDate(t.exit_date)}${scanTag(t.scanner)}</div>
+        <div class="sym">${fmtDate(t.entry_date)} → ${fmtDate(t.exit_date)}${scanTag(t.scanner)}${rsTag(t.symbol)}</div>
         <div class="meta">${money(t.entry)} → ${money(t.exit)} · ${SELL[t.reason] || esc(t.reason)} · ${t.days} days</div></div>
         <div class="num"><div class="chg ${cls(t.ret)}">${pct(t.ret)}</div><div class="tiny ${cls(t.pnl)}">${rupees(t.pnl)}</div></div></div>`).join("")}</section>`;
     }
     if (!b.h && !b.buy && b.passed) book += `<section class="card"><h2>Not bought</h2><div class="note">Signal ${fmtDate(b.passed.signal)}: ${esc(b.passed.why)}</div></section>`;
     const sigs = (d.breakouts || []).filter((x) => x.symbol === sym);
     const sigCard = sigs.length ? `<section class="card"><h2>Scanner signals <small>last ${d.window_days} days</small></h2>${sigs.map((x) => `<div class="row hrow"><div>
-        <div class="sym">${fmtDate(x.date)}${scanTag(x.scanner)}</div>
+        <div class="sym">${fmtDate(x.date)}${scanTag(x.scanner)}${rsTag(x.symbol)}</div>
         <div class="meta">trigger ${money(x.trigger)} → ${money(x.now)}${x.best_chg != null ? " · best " + pct(x.best_chg) : ""}${x.rule ? " · " + esc(x.rule) : ""}</div></div>
         <div class="num chg ${cls(x.chg)}">${pct(x.chg)}</div></div>`).join("")}</section>` : "";
     const ev = (d.events || {})[sym];

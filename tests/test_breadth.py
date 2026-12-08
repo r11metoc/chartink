@@ -120,3 +120,40 @@ def test_market_monitor_table_is_kept_not_a_scanner():
               {"headers": ["Date", "4% bull", "4% bear"], "rows": [["7th Dec'26", "160", "37"]], "named": None}]
     sd._keep_market_monitor(tables)
     assert sd.MARKET_MONITOR == [{"Date": "7th Dec'26", "4% bull": "160", "4% bear": "37"}]
+
+
+def _frames(n_days=300, n_stocks=6):
+    idx = pd.bdate_range("2025-06-02", periods=n_days)
+    out = {}
+    for k in range(n_stocks):
+        drift = (k - 2) * 0.002                     # stocks 0-1 fall, 3-5 rise
+        c = 100 * np.exp(np.cumsum(np.full(n_days, drift)))
+        out[f"S{k}"] = pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c,
+                                     "Volume": np.full(n_days, 1e6)}, index=idx)
+    return out
+
+
+def test_hilo_counts_new_highs_and_lows():
+    hl = breadth.compute_hilo(_frames())
+    last = hl.iloc[-1]
+    assert last["n"] == 6
+    assert last["h52"] == 3 and last["l52"] == 2      # risers at highs, fallers at lows, flat stock neither
+    assert last["h1m"] == 3 and last["l1m"] == 2
+
+
+def test_rs_rating_orders_by_strength():
+    rs = breadth.compute_rs(_frames())
+    assert rs.idxmax() == "S5" and rs.idxmin() == "S0"
+    assert rs.between(1, 99).all()
+
+
+def test_hilo_view_and_rs_map_from_db():
+    conn = sqlite3.connect(":memory:")
+    breadth.ensure(conn)
+    conn.executemany("INSERT INTO hilo VALUES (?,?,?,?,?,?,?,?)",
+                     [("2026-12-07", 100, 30, 10, 12, 5, 8, 2), ("2026-12-08", 100, 10, 30, 4, 9, 1, 6)])
+    conn.executemany("INSERT INTO rs VALUES (?,?,?)", [("AAA", 92, "2026-12-08"), ("BBB", 15, "2026-12-08")])
+    v = breadth.view_hilo(conn)
+    assert v["date"] == "2026-12-08" and v["rows"][2] == {"span": "52 weeks", "highs": 1, "lows": 6}
+    assert v["heat"]["score"] == [20.0, -20.0]
+    assert breadth.rs_map(conn, ["AAA", "ZZZ"]) == {"AAA": 92}

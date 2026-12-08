@@ -349,6 +349,14 @@ def _breadth(conn) -> dict | None:
         return None
 
 
+def _safe(f, what: str):
+    try:
+        return f()
+    except Exception as e:  # the app still builds without it
+        print(f"  {what} view failed: {e}")
+        return None
+
+
 def _streak() -> dict | None:
     """Cold-streak reading for the Market tab (streak.py)."""
     try:
@@ -399,6 +407,8 @@ def main() -> int:
         "dip": dipzone.dashboard_view(states),
         "breadth": _breadth(conn),
         "streak": _streak(),
+        "hilo": _safe(lambda: breadth.view_hilo(conn), "highs/lows"),
+        "rs": _safe(lambda: breadth.rs_map(conn, shown), "RS ratings") or {},
         "performance": _performance(),
         "ml": _ml(),
         "fundscan": fundamental_scan.view(),

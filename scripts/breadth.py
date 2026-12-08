@@ -20,6 +20,17 @@ the app. Display only: in the 3-scanner backtest (2019-26, median of 10
 orderings) gating on the 10-day ratio >= 1 gave 48.5%/yr, worst fall -16.1%,
 and t40 >= 40 together with it 47.2%, -15.8%, against 44.8%, -16.5% for the
 live t40 line - inside the run-to-run spread, so the gate stays t40.
+
+New highs vs new lows and RS rating (9 Dec 2026, idea from the Breadth Ledger
+at markets.manasarora.com). From the same daily download (now ~15 months):
+- hilo: per day, liquid stocks making a new 1-month / 6-month / 52-week high
+  (today's high above the prior 21 / 126 / 252 sessions' highs) or low.
+- rs: RS rating 1-99 per stock (MarketSmith style: 12-month performance, the
+  latest quarter weighted double), ranked within the liquid universe.
+Display only. Backtest (3 scanners, 2019-26): higher-RS signals earned more
+(+9.9% a trade in the top fifth vs +4.3% in the bottom), but ordering same-day
+buys by RS (48.9%/yr, worst fall -15.6%) or skipping RS < 70 (47.1%, -15.0%)
+deepened the worst fall vs 46.8%, -13.2%, so it is not a buy rule.
 """
 
 from __future__ import annotations
@@ -34,10 +45,17 @@ UNIVERSE = DATA / "breadth_universe.txt"
 SEED = DATA / "breadth_history.csv"
 GATE_T40 = 40.0
 GATE_FROM = "2026-12-07"   # signal days from here on; earlier paper trades stay as they were
-FETCH_DAYS = 120          # calendar days: enough for a 40-session average
+FETCH_DAYS = 460          # calendar days: 252-session highs/lows and RS, plus 60 days of history
 MIN_PRICE = 20.0
 MIN_AVG_VOLUME = 50_000
 MARKET_CLOSE = (15, 30)
+
+HILO_SCHEMA = """CREATE TABLE IF NOT EXISTS hilo (
+    date TEXT PRIMARY KEY, n INTEGER, h1m INTEGER, l1m INTEGER, h6m INTEGER, l6m INTEGER,
+    h52 INTEGER, l52 INTEGER)"""
+RS_SCHEMA = """CREATE TABLE IF NOT EXISTS rs (symbol TEXT PRIMARY KEY, rating INTEGER, date TEXT)"""
+META_SCHEMA = """CREATE TABLE IF NOT EXISTS breadth_meta (key TEXT PRIMARY KEY, value TEXT)"""
+HILO_SPANS = {"1m": 21, "6m": 126, "52": 252}
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS breadth (
     date TEXT PRIMARY KEY, n INTEGER, t40 REAL, up4 INTEGER, dn4 INTEGER)"""
@@ -161,7 +179,49 @@ def read_monitor(m: pd.DataFrame) -> dict | None:
             "hist": {"d": [d.date().isoformat() for d in m.index[-60:]], "r10": [float(v) for v in m.r10.tail(60)]}}
 
 
+def _frames_to_panels(frames: dict[str, pd.DataFrame]):
+    c = pd.DataFrame({s: f["Close"] for s, f in frames.items()}).sort_index()
+    h = pd.DataFrame({s: f["High"] for s, f in frames.items()}).reindex(c.index)
+    lo = pd.DataFrame({s: f["Low"] for s, f in frames.items()}).reindex(c.index)
+    v = pd.DataFrame({s: f["Volume"] for s, f in frames.items()}).reindex(c.index)
+    liq = (c > MIN_PRICE) & (v.rolling(20, min_periods=20).mean() >= MIN_AVG_VOLUME)
+    return c, h, lo, liq
+
+
+def compute_hilo(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Per day: liquid stocks at a new 1m / 6m / 52-week high or low (intraday).
+    Only days where most stocks have the full 52-week history."""
+    if not frames:
+        return pd.DataFrame()
+    c, h, lo, liq = _frames_to_panels(frames)
+    out = {"n": liq.sum(axis=1)}
+    for k, n in HILO_SPANS.items():
+        out[f"h{k}"] = ((h > h.shift(1).rolling(n, min_periods=n).max()) & liq).sum(axis=1)
+        out[f"l{k}"] = ((lo < lo.shift(1).rolling(n, min_periods=n).min()) & liq).sum(axis=1)
+    d = pd.DataFrame(out)
+    ready = h.shift(1).rolling(252, min_periods=252).max().notna().sum(axis=1) >= 0.5 * c.notna().sum(axis=1)
+    return d[(d["n"] > 0) & ready]
+
+
+def compute_rs(frames: dict[str, pd.DataFrame]) -> pd.Series:
+    """RS rating 1-99 on the last day: 0.4 x latest quarter + 0.2 x each of the
+    three before it (63-session quarters), ranked across liquid stocks."""
+    if not frames:
+        return pd.Series(dtype=float)
+    c, _, _, liq = _frames_to_panels(frames)
+    c = c.ffill()
+    q = lambda a, b: c.shift(a) / c.shift(b) - 1  # noqa: E731
+    raw = (0.4 * q(0, 63) + 0.2 * q(63, 126) + 0.2 * q(126, 189) + 0.2 * q(189, 252)).iloc[-1]
+    raw = raw[liq.iloc[-1].fillna(False).astype(bool)].dropna()
+    if raw.empty:
+        return raw
+    return (raw.rank(pct=True) * 98 + 1).round().astype(int)
+
+
 def ensure(conn) -> None:
+    conn.execute(HILO_SCHEMA)
+    conn.execute(RS_SCHEMA)
+    conn.execute(META_SCHEMA)
     conn.execute(SCHEMA)
     if conn.execute("SELECT COUNT(*) FROM breadth").fetchone()[0] == 0 and SEED.exists():
         seed = pd.read_csv(SEED)
@@ -184,7 +244,9 @@ def update(conn, now: datetime, fetch=None) -> int:
     done_day = now.date() if (now.hour, now.minute) >= MARKET_CLOSE else now.date() - timedelta(days=1)
     while done_day.weekday() >= 5:
         done_day -= timedelta(days=1)
-    if last and last >= done_day.isoformat():
+    extras = conn.execute("SELECT value FROM breadth_meta WHERE key = 'extras_day'").fetchone()
+    extras_done = bool(extras) and extras[0] >= done_day.isoformat()
+    if last and last >= done_day.isoformat() and extras_done:
         return 0   # already up to date: skip the 1,700-stock download
     if fetch is None:
         from market_data import fetch_daily as fetch
@@ -198,8 +260,49 @@ def update(conn, now: datetime, fetch=None) -> int:
     rows = [(d.date().isoformat(), int(r.n), float(r.t40), int(r.up4), int(r.dn4))
             for d, r in b.iterrows() if r.n >= 0.5 * b["n"].max()]  # skip thin days (holidays, partial data)
     conn.executemany("INSERT OR REPLACE INTO breadth VALUES (?,?,?,?,?)", rows)
+    try:  # display extras: never block the breadth gate
+        hl = compute_hilo(frames)
+        hl = hl[hl.index < today] if (now.hour, now.minute) < MARKET_CLOSE else hl
+        hl = hl[hl["n"] >= 0.5 * hl["n"].max()] if not hl.empty else hl
+        conn.executemany("INSERT OR REPLACE INTO hilo VALUES (?,?,?,?,?,?,?,?)",
+                         [(d.date().isoformat(), *[int(x) for x in r]) for d, r in
+                          hl[["n", "h1m", "l1m", "h6m", "l6m", "h52", "l52"]].iterrows()])
+        rs = compute_rs({s: f[f.index < today] if (now.hour, now.minute) < MARKET_CLOSE else f
+                         for s, f in frames.items()})
+        if len(rs):
+            conn.execute("DELETE FROM rs")
+            conn.executemany("INSERT INTO rs VALUES (?,?,?)",
+                             [(s, int(v), done_day.isoformat()) for s, v in rs.items()])
+    except Exception as e:
+        print(f"  highs/lows or RS not updated: {e}")
+    # tried once for this day, so later scans skip the download either way
+    conn.execute("INSERT OR REPLACE INTO breadth_meta VALUES ('extras_day', ?)", (done_day.isoformat(),))
     conn.commit()
     return len(rows)
+
+
+def view_hilo(conn, days: int = 60) -> dict | None:
+    """Today's new highs vs new lows and the last `days` sessions for the heatmap.
+    Day score = (1-month highs - 1-month lows) / tracked stocks, in %."""
+    ensure(conn)
+    d = pd.read_sql_query("SELECT * FROM hilo ORDER BY date", conn).tail(days)
+    if d.empty:
+        return None
+    x = d.iloc[-1]
+    score = ((d["h1m"] - d["l1m"]) / d["n"] * 100).round(1)
+    return {"date": x["date"], "n": int(x["n"]),
+            "rows": [{"span": lbl, "highs": int(x[f"h{k}"]), "lows": int(x[f"l{k}"])}
+                     for k, lbl in (("1m", "1 month"), ("6m", "6 months"), ("52", "52 weeks"))],
+            "heat": {"d": d["date"].tolist(), "score": score.tolist(),
+                     "h52": d["h52"].astype(int).tolist(), "l52": d["l52"].astype(int).tolist()}}
+
+
+def rs_map(conn, symbols=None) -> dict[str, int]:
+    """symbol -> RS rating (1-99) from the last download."""
+    ensure(conn)
+    rows = conn.execute("SELECT symbol, rating FROM rs").fetchall()
+    m = {s: int(r) for s, r in rows}
+    return m if symbols is None else {s: m[s] for s in symbols if s in m}
 
 
 def t40_on(hist: pd.DataFrame, day) -> float | None:
