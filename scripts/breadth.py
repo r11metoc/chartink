@@ -65,14 +65,15 @@ MONITOR_SCHEMA = """CREATE TABLE IF NOT EXISTS monitor (
     date TEXT PRIMARY KEY, up4 INTEGER, dn4 INTEGER, r5 REAL, r10 REAL,
     q25b INTEGER, q25s INTEGER, m25b INTEGER, m25s INTEGER, m50b INTEGER, m50s INTEGER,
     b3413 INTEGER, s3413 INTEGER, t2108 REAL)"""
-# Essential columns (the reading needs them). 8 Dec 2026: the widget was trimmed to these
-# plus T2108 %; M25 / M50 were hidden and are kept only if they come back.
-MONITOR_COLS = {"4% bull": "up4", "4% bear": "dn4", "5-day ratio": "r5", "10-day ratio": "r10",
-                "Q25 bull": "q25b", "Q25 bear": "q25s", "34/13 bull": "b3413", "34/13 bear": "s3413"}
-# Optional column added to the widget on 8 Dec 2026: % of stocks above their 40-day SMA
-# (Chartink's whole cash universe; 7 Dec 51.4% vs the bot's own t40 52.4%).
-MONITOR_OPTIONAL = {"T2108 %": "t2108", "M25 bull": "m25b", "M25 bear": "m25s",
-                    "M50 bull": "m50b", "M50 bear": "m50s"}
+# Essential columns (the reading needs them). 8 Dec 2026 the widget was cut to six
+# columns, one job each: 4% bull / 4% bear (today's thrust or selling), 10-day ratio
+# (short-term momentum), Q25 bull / bear (longer trend) and T2108 % (market level).
+# Dropped as repeats (Spearman, 2019-26): 34/13 net vs T2108 0.87, 5-day vs 10-day
+# ratio 0.74, M25 / M50 unused. They are still stored if they come back.
+MONITOR_COLS = {"4% bull": "up4", "4% bear": "dn4", "10-day ratio": "r10",
+                "Q25 bull": "q25b", "Q25 bear": "q25s"}
+MONITOR_OPTIONAL = {"T2108 %": "t2108", "5-day ratio": "r5", "34/13 bull": "b3413", "34/13 bear": "s3413",
+                    "M25 bull": "m25b", "M25 bear": "m25s", "M50 bull": "m50b", "M50 bear": "m50s"}
 _MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
                                        "sep", "oct", "nov", "dec"], 1)}
 
@@ -124,38 +125,39 @@ def monitor_history(conn) -> pd.DataFrame:
 
 
 def read_monitor(m: pd.DataFrame) -> dict | None:
-    """Plain-language reading of the latest Market Monitor day."""
+    """Crisp reading of the latest Market Monitor day: a label, one action line,
+    and the three checks behind it (market level, momentum, longer trend)."""
     if m is None or m.empty:
         return None
     x = m.iloc[-1]
-    pts, notes = 0, []
-    if x.r10 >= 1:
-        pts += 1
-    if x.r5 >= 1:
-        pts += 1
-    if x.b3413 > x.s3413:
-        pts += 1
-    if x.q25b > x.q25s:
-        pts += 1
-    label = {4: "Strong", 3: "Healthy", 2: "Mixed"}.get(pts, "Weak")
-    notes.append(f"10-day ratio {x.r10:g} ({'more stocks jumping 4% than falling 4%' if x.r10 >= 1 else 'more 4% falls than 4% jumps'})")
-    notes.append(f"34/13: {int(x.b3413)} up 13%+ in 34 days vs {int(x.s3413)} down 13%+ "
-                 f"({'medium-term uptrend' if x.b3413 > x.s3413 else 'medium-term downtrend'})")
-    notes.append(f"Q25: {int(x.q25b)} up 25%+ in a quarter vs {int(x.q25s)} down "
-                 f"({'longer trend up' if x.q25b > x.q25s else 'longer trend down'})")
     t2108 = None if pd.isna(x.get("t2108")) else float(x.t2108)
+    checks = []
     if t2108 is not None:
-        notes.append(f"T2108 {t2108:.0f}%: share of all NSE stocks above their 40-day average"
-                     + (" (under 20%: oversold)" if t2108 < 20 else " (over 70%: stretched)" if t2108 > 70 else ""))
-    if x.dn4 >= 300:
-        notes.append(f"heavy selling day: {int(x.dn4)} stocks down 4%+")
+        checks.append((t2108 >= GATE_T40, f"T2108 {t2108:.0f}%: {'enough' if t2108 >= GATE_T40 else 'too few'} stocks above their 40-day average"))
+    checks.append((x.r10 >= 1, f"10-day ratio {x.r10:g}: {'more 4% jumps than 4% drops' if x.r10 >= 1 else 'more 4% drops than 4% jumps'}"))
+    checks.append((x.q25b > x.q25s, f"Q25 {int(x.q25b)} up vs {int(x.q25s)} down: longer trend {'up' if x.q25b > x.q25s else 'down'}"))
+    score, top = sum(ok for ok, _ in checks), len(checks)
+    if (t2108 is not None and t2108 < 20) or x.r10 < 0.5:
+        label, action = "Washout", "Selling looks exhausted: don't panic-sell, get the watchlist ready - rebounds often start here."
+    elif x.dn4 >= 300:
+        label, action = "Heavy selling", f"{int(x.dn4)} stocks fell 4%+ today: wait a day before new buys."
+    elif t2108 is not None and t2108 > 70:
+        label, action = "Stretched", "Most stocks are already up: don't chase, expect pullbacks."
+    elif score == top:
+        label, action = "Strong", "Good conditions for new buys."
+    elif score >= top - 1:
+        label, action = "Healthy", "Normal buying."
+    elif score >= 1:
+        label, action = "Weak", "Be selective: fewer, stronger setups."
+    else:
+        label, action = "Defensive", "Avoid new buys until breadth improves."
+    notes = [n for _, n in checks]
     if x.up4 >= 300:
         notes.append(f"breadth thrust: {int(x.up4)} stocks up 4%+ in one day")
-    if x.r10 < 0.5:
-        notes.append("10-day ratio under 0.5: washout zone, rebounds often start here")
-    return {"date": m.index[-1].date().isoformat(), "label": label, "score": pts, "notes": notes,
-            "up4": int(x.up4), "dn4": int(x.dn4), "r5": float(x.r5), "r10": float(x.r10),
-            "b3413": int(x.b3413), "s3413": int(x.s3413), "q25b": int(x.q25b), "q25s": int(x.q25s), "t2108": t2108,
+    return {"date": m.index[-1].date().isoformat(), "label": label, "action": action,
+            "score": int(score), "max": top, "notes": notes, "checks": [bool(ok) for ok, _ in checks],
+            "up4": int(x.up4), "dn4": int(x.dn4), "r10": float(x.r10),
+            "q25b": int(x.q25b), "q25s": int(x.q25s), "t2108": t2108,
             "hist": {"d": [d.date().isoformat() for d in m.index[-60:]], "r10": [float(v) for v in m.r10.tail(60)]}}
 
 

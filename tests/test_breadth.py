@@ -104,10 +104,10 @@ def test_monitor_store_and_read():
     m = breadth.monitor_history(conn)
     assert len(m) == 2
     r = breadth.read_monitor(m)
-    assert r["date"] == "2026-12-07" and r["label"] == "Strong" and r["score"] == 4
-    assert r["t2108"] == 51.43 and any("T2108 51%" in n for n in r["notes"])
+    assert r["date"] == "2026-12-07" and r["label"] == "Strong" and (r["score"], r["max"]) == (3, 3)
+    assert r["t2108"] == 51.43 and any("T2108 51%" in n for n in r["notes"]) and r["action"]
     w = breadth.read_monitor(m.iloc[:1])
-    assert w["label"] == "Weak" and any("heavy selling" in n for n in w["notes"]) and any("washout" in n for n in w["notes"])
+    assert w["label"] == "Washout" and w["score"] == 0 and w["max"] == 2   # no T2108 on that row
 
 
 def test_market_monitor_table_is_kept_not_a_scanner():

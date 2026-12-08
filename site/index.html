@@ -463,12 +463,13 @@ function renderToday(d, part) {
       <div class="tiny meta">Last ${n} sessions · dashed line = ${bd.gate}% buy line</div>`;
   })();
   const mm = bd && bd.monitor;
-  const mmCls = mm ? ({ Strong: "up", Healthy: "up", Mixed: "", Weak: "down" }[mm.label] || "") : "";
+  const mmCls = mm ? ({ Strong: "up", Healthy: "up", Weak: "down", Defensive: "down", "Heavy selling": "down", Washout: "", Stretched: "" }[mm.label] || "") : "";
   const mmBlock = mm ? `<div class="row"><div><div class="sym">Stockbee Market Monitor: ${esc(mm.label)}</div>
-      <div class="meta">${fmtDate(mm.date)} · up 4%+: ${mm.up4} · down 4%+: ${mm.dn4} · 5-day ratio ${mm.r5} · 10-day ratio ${mm.r10}</div>
+      <div class="meta"><b>${esc(mm.action || "")}</b></div>
+      <div class="meta">${fmtDate(mm.date)} · up 4%+: ${mm.up4} · down 4%+: ${mm.dn4} · 10-day ratio ${mm.r10}${mm.t2108 != null ? ` · T2108 ${mm.t2108.toFixed(0)}%` : ""}</div>
       ${mm.notes.map((n) => `<div class="tiny meta">• ${esc(n)}</div>`).join("")}
       <div class="tiny meta">Reading only, from Chartink's widget; the buy line above is what pauses buys.</div></div>
-      <div class="num"><div class="chg ${mmCls}">${mm.score}/4</div></div></div>` : "";
+      <div class="num"><div class="chg ${mmCls}">${mm.score}/${mm.max || 4}</div></div></div>` : "";
   const breadthCard = bd && (bd.t40 != null || mm) ? `<section class="card"><h2>Market breadth <small>${fmtDate(bd.date || (mm && mm.date))}</small></h2>
     ${bd.t40 != null ? `<div class="row"><div><div class="sym">${bd.t40.toFixed(0)}% of stocks above their 40-day average</div>
       <div class="meta">${bd.open ? "New buys allowed" : "New buys paused"} (line ${bd.gate}%) · up 4%+: ${bd.up4} · down 4%+: ${bd.dn4} · 10-day ratio ${bd.r10 ?? "–"}</div></div>
