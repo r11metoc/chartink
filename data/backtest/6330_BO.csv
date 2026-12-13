@@ -1,0 +1,299 @@
+Date,Symbol,Marketcapname,Sector
+01-04-2019,CARBORUNIV,Largecap,Industrials
+20-05-2019,ESABINDIA,Midcap,Industrials
+21-05-2019,ESABINDIA,Midcap,Industrials
+01-07-2019,ADANIPOWER,Largecap,Power & Utilities
+02-07-2019,ADANIPOWER,Largecap,Power & Utilities
+06-08-2019,BERGEPAINT,Largecap,Building Materials
+28-08-2019,COFORGE,Largecap,I.T
+09-09-2019,HONAUT,Largecap,Consumer Discretionary
+20-09-2019,BAJFINANCE,Largecap,Financials
+20-09-2019,SIEMENS,Largecap,Industrials
+23-09-2019,BAJFINANCE,Largecap,Financials
+23-09-2019,SIEMENS,Largecap,Industrials
+29-10-2019,MIDHANI,Midcap,Aerospace & Defence
+01-11-2019,IPCALAB,Largecap,Healthcare
+06-11-2019,SRF,Largecap,Chemicals
+11-11-2019,AUBANK,Largecap,Bank
+11-11-2019,GARFIBRES,Midcap,Textiles
+13-11-2019,AUBANK,Largecap,Bank
+14-11-2019,AUBANK,Largecap,Bank
+18-12-2019,VOLTAMP,Midcap,Industrials
+22-01-2020,FORTIS,Largecap,Healthcare
+31-01-2020,CROMPTON,Midcap,Consumer Discretionary
+07-02-2020,UNITDSPR,Largecap,FMCG
+04-06-2020,SRF,Largecap,Chemicals
+31-07-2020,DABUR,Largecap,FMCG
+12-11-2020,GALAXYSURF,Midcap,Chemicals
+18-11-2020,GUJENERGY,Largecap,Energy
+27-11-2020,COROMANDEL,Largecap,Chemicals
+01-12-2020,GIPCL,Smallcap,Power & Utilities
+02-12-2020,GIPCL,Smallcap,Power & Utilities
+10-12-2020,UGARSUGAR,Smallcap,FMCG
+18-12-2020,WHIRLPOOL,Midcap,Consumer Discretionary
+04-01-2021,DENORA,Smallcap,Industrials
+06-01-2021,VINATIORGA,Midcap,Chemicals
+06-01-2021,VISACHROME,Smallcap,Metals & Mining
+07-01-2021,VISACHROME,Smallcap,Metals & Mining
+08-01-2021,VISACHROME,Smallcap,Metals & Mining
+22-03-2021,HESTERBIO,Smallcap,Healthcare
+15-04-2021,DWARKESH,Smallcap,FMCG
+29-04-2021,EVERESTIND,Smallcap,Building Materials
+03-05-2021,EVERESTIND,Smallcap,Building Materials
+06-05-2021,GRPLTD,Smallcap,FMCG
+10-05-2021,BHAGERIA,Smallcap,Chemicals
+11-05-2021,AKSHARCHEM,Smallcap,Chemicals
+11-05-2021,BHAGERIA,Smallcap,Chemicals
+11-05-2021,KTKBANK,Midcap,Bank
+11-05-2021,MONTECARLO,Smallcap,Textiles
+12-05-2021,AKSHARCHEM,Smallcap,Chemicals
+18-05-2021,LICHSGFIN,Largecap,Financials
+18-05-2021,PLASTIBLEN,Smallcap,Chemicals
+24-05-2021,CASTROLIND,Midcap,Chemicals
+14-06-2021,MIDHANI,Midcap,Aerospace & Defence
+28-07-2021,STERTOOLS,Smallcap,"Castings, Forgings & Fasteners"
+29-07-2021,NRAIL,Smallcap,Building Materials
+30-07-2021,NRAIL,Smallcap,Building Materials
+02-08-2021,TSFINV,Midcap,Financials
+03-09-2021,ONGC,Largecap,Energy
+13-09-2021,IGL,Largecap,Energy
+28-09-2021,PRICOLLTD,Midcap,Auto
+12-10-2021,INDIANB,Largecap,Bank
+18-10-2021,VISHWARAJ,Smallcap,FMCG
+19-10-2021,GMMPFAUDLR,Midcap,Industrials
+10-11-2021,PRAJIND,Smallcap,Industrials
+15-11-2021,FINCABLES,Midcap,Industrials
+15-11-2021,FORTIS,Largecap,Healthcare
+16-11-2021,FINCABLES,Midcap,Industrials
+03-01-2022,IITL,Smallcap,Financials
+03-01-2022,VINATIORGA,Midcap,Chemicals
+05-01-2022,IITL,Smallcap,Financials
+07-01-2022,HINDALCO,Largecap,Metals & Mining
+07-01-2022,HINDOILEXP,Smallcap,Energy
+07-01-2022,ONGC,Largecap,Energy
+10-01-2022,GMDCLTD,Midcap,Metals & Mining
+14-01-2022,AVTNPL,Smallcap,FMCG
+03-02-2022,HTMEDIA,Smallcap,Media
+04-02-2022,SUMICHEM,Midcap,Chemicals
+07-02-2022,HTMEDIA,Smallcap,Media
+11-03-2022,MAITHANALL,Smallcap,Metals & Mining
+14-03-2022,MAITHANALL,Smallcap,Metals & Mining
+16-03-2022,EIHAHOTELS,Smallcap,Services
+17-03-2022,TRENT,Largecap,Consumer Discretionary
+21-03-2022,DELTACORP,Smallcap,Miscellaneous
+22-03-2022,VIDHIING,Smallcap,Chemicals
+25-03-2022,EIHOTEL,Largecap,Services
+28-03-2022,EIHOTEL,Largecap,Services
+20-05-2022,ELECON,Midcap,Industrials
+05-07-2022,PSPPROJECT,Smallcap,Realty
+11-07-2022,FLUOROCHEM,Largecap,Chemicals
+17-08-2022,MAXIND,Smallcap,Financials
+22-08-2022,ANTELOPUS,Smallcap,Energy
+23-08-2022,ANTELOPUS,Smallcap,Energy
+24-08-2022,ANTELOPUS,Smallcap,Energy
+09-09-2022,AHLEAST,Smallcap,Services
+10-10-2022,ICRA,Smallcap,Financials
+21-11-2022,WENDT,Smallcap,Industrials
+06-12-2022,MADRASFERT,Smallcap,Chemicals
+02-01-2023,HGINFRA,Smallcap,Realty
+21-02-2023,LINCOLN,Smallcap,Healthcare
+10-03-2023,KSB,Midcap,Industrials
+11-04-2023,MHRIL,Smallcap,Services
+11-04-2023,NAVINFLUOR,Largecap,Chemicals
+17-04-2023,INDIANB,Largecap,Bank
+18-04-2023,INDIANB,Largecap,Bank
+19-04-2023,KESORAMIND,Smallcap,Miscellaneous
+03-05-2023,ENGINERSIN,Midcap,Realty
+03-05-2023,INDIGO,Largecap,Transportation
+05-05-2023,ENGINERSIN,Midcap,Realty
+08-05-2023,EXPLEOSOL,Smallcap,I.T
+08-05-2023,JASH,Smallcap,Industrials
+07-06-2023,MOLDTKPAC,Smallcap,Industrials
+07-06-2023,TRIVENI,Midcap,FMCG
+12-06-2023,GPIL,Midcap,Metals & Mining
+13-06-2023,GPIL,Midcap,Metals & Mining
+14-06-2023,GPIL,Midcap,Metals & Mining
+20-06-2023,UNIENTER,Smallcap,Services
+31-07-2023,CLSEL,Smallcap,FMCG
+01-08-2023,CLSEL,Smallcap,FMCG
+07-09-2023,CAMLINFINE,Smallcap,Chemicals
+07-09-2023,DONEAR,Smallcap,Textiles
+20-09-2023,BLUESTARCO,Largecap,Consumer Discretionary
+10-10-2023,EQUITASBNK,Midcap,Bank
+10-10-2023,MONTECARLO,Smallcap,Textiles
+13-10-2023,ARVINDFASN,Smallcap,Services
+08-11-2023,AUTOAXLES,Smallcap,Auto
+09-11-2023,APOLLOHOSP,Largecap,Healthcare
+15-11-2023,EICHERMOT,Largecap,Auto
+15-11-2023,NAUKRI,Largecap,I.T
+20-11-2023,DCAL,Smallcap,Healthcare
+22-11-2023,UNOMINDA,Largecap,Auto
+01-12-2023,ALMONDZ,Smallcap,Financials
+01-12-2023,UCAL,Smallcap,Auto
+04-12-2023,ZUARIIND,Smallcap,FMCG
+05-12-2023,INDOBORAX,Smallcap,Chemicals
+06-12-2023,ZUARIIND,Smallcap,FMCG
+14-12-2023,CHOLAFIN,Largecap,Financials
+14-12-2023,NATIONALUM,Largecap,Metals & Mining
+18-12-2023,IDBI,Largecap,Bank
+27-12-2023,SONACOMS,Largecap,Auto
+29-12-2023,JTEKTINDIA,Smallcap,Auto
+29-12-2023,MOTHERSON,Largecap,Auto
+01-01-2024,MOTHERSON,Largecap,Auto
+02-01-2024,RUSTOMJEE,Smallcap,Realty
+04-01-2024,MAHLIFE,Midcap,Realty
+10-01-2024,INDOSTAR,Smallcap,Financials
+11-01-2024,INDOSTAR,Smallcap,Financials
+12-01-2024,INDOSTAR,Smallcap,Financials
+29-01-2024,CCL,Midcap,FMCG
+02-02-2024,KCPSUGIND,Smallcap,FMCG
+02-02-2024,MHRIL,Smallcap,Services
+05-02-2024,KCPSUGIND,Smallcap,FMCG
+05-02-2024,MHRIL,Smallcap,Services
+06-02-2024,POLYMED,Midcap,Healthcare
+16-02-2024,CONFIPET,Smallcap,Miscellaneous
+16-02-2024,TATACOMM,Largecap,Telecom-Service
+19-02-2024,BHAGCHEM,Smallcap,Chemicals
+19-02-2024,CONFIPET,Smallcap,Miscellaneous
+21-02-2024,SURYODAY,Smallcap,Bank
+22-02-2024,SURYODAY,Smallcap,Bank
+01-03-2024,CMSINFO,Smallcap,Miscellaneous
+21-03-2024,HEGAM,Midcap,Power & Utilities
+22-03-2024,ATLANTAA,Smallcap,Realty
+04-04-2024,UNOMINDA,Largecap,Auto
+05-04-2024,PITTIENG,Smallcap,Industrials
+08-04-2024,EICHERMOT,Largecap,Auto
+09-04-2024,EIDPARRY,Midcap,FMCG
+09-04-2024,TEAMLEASE,Smallcap,Miscellaneous
+10-04-2024,EIDPARRY,Midcap,FMCG
+10-04-2024,GPIL,Midcap,Metals & Mining
+10-04-2024,TEAMLEASE,Smallcap,Miscellaneous
+12-04-2024,CDSL,Largecap,Financials
+16-04-2024,KAPSTON,Smallcap,Miscellaneous
+22-04-2024,HUHTAMAKI,Smallcap,Industrials
+26-04-2024,ASHOKLEY,Largecap,Auto
+30-04-2024,ASHOKLEY,Largecap,Auto
+30-04-2024,SUMMITSEC,Smallcap,Financials
+02-05-2024,GODREJAGRO,Midcap,FMCG
+02-05-2024,SUMMITSEC,Smallcap,Financials
+03-05-2024,DGCONTENT,Smallcap,Media
+03-05-2024,EMIL,Midcap,Consumer Discretionary
+06-05-2024,DGCONTENT,Smallcap,Media
+06-05-2024,TIINDIA,Largecap,Industrials
+07-05-2024,DGCONTENT,Smallcap,Media
+14-05-2024,TVSMOTOR,Largecap,Auto
+17-05-2024,MAZDOCK,Largecap,Aerospace & Defence
+21-05-2024,MAZDOCK,Largecap,Aerospace & Defence
+03-06-2024,LT,Largecap,Realty
+07-06-2024,GARFIBRES,Midcap,Textiles
+10-06-2024,JAYAGROGN,Smallcap,Chemicals
+10-06-2024,VARROC,Midcap,Auto
+11-06-2024,GABRIEL,Largecap,Auto
+11-06-2024,SUNTV,Largecap,Media
+11-06-2024,VARROC,Midcap,Auto
+12-06-2024,NESCO,Midcap,Realty
+12-06-2024,SUNTV,Largecap,Media
+13-06-2024,DBL,Midcap,Realty
+13-06-2024,NESCO,Midcap,Realty
+18-06-2024,INSECTICID,Smallcap,Chemicals
+18-06-2024,PANAMAPET,Smallcap,Energy
+18-06-2024,RKFORGE,Midcap,"Castings, Forgings & Fasteners"
+19-06-2024,FOSECOIND,Smallcap,Chemicals
+19-06-2024,INSECTICID,Smallcap,Chemicals
+19-06-2024,RCF,Midcap,Chemicals
+19-06-2024,REMSONSIND,Smallcap,Auto
+19-06-2024,RKFORGE,Midcap,"Castings, Forgings & Fasteners"
+20-06-2024,PIIND,Largecap,Chemicals
+20-06-2024,PRECWIRE,Midcap,Metals & Mining
+20-06-2024,RCF,Midcap,Chemicals
+20-06-2024,SANDESH,Smallcap,Media
+21-06-2024,ARVINDFASN,Smallcap,Services
+21-06-2024,HUHTAMAKI,Smallcap,Industrials
+21-06-2024,PRECWIRE,Midcap,Metals & Mining
+21-06-2024,SANDESH,Smallcap,Media
+24-06-2024,BBTC,Midcap,Auto
+24-06-2024,PRECWIRE,Midcap,Metals & Mining
+24-06-2024,SANDESH,Smallcap,Media
+24-06-2024,SEAMECLTD,Smallcap,Miscellaneous
+05-07-2024,MARKSANS,Midcap,Healthcare
+08-07-2024,JYOTHYLAB,Midcap,FMCG
+09-07-2024,GROBTEA,Smallcap,FMCG
+10-07-2024,NDRAUTO,Smallcap,Auto
+29-07-2024,ADVENZYMES,Smallcap,Healthcare
+07-08-2024,UNICHEMLAB,Smallcap,Healthcare
+08-08-2024,IMAGICAA,Smallcap,Media
+09-08-2024,IMAGICAA,Smallcap,Media
+13-08-2024,SARDAEN,Midcap,Metals & Mining
+14-08-2024,KITEX,Smallcap,Readymade Garments/Apparels
+16-08-2024,KITEX,Smallcap,Readymade Garments/Apparels
+19-08-2024,KOPRAN,Smallcap,Healthcare
+19-08-2024,YATHARTH,Midcap,Healthcare
+21-08-2024,YATHARTH,Midcap,Healthcare
+26-08-2024,HINDALCO,Largecap,Metals & Mining
+03-09-2024,JSWHL,Midcap,Financials
+06-09-2024,NH,Largecap,Healthcare
+20-09-2024,DLF,Largecap,Realty
+23-09-2024,DLF,Largecap,Realty
+24-09-2024,HINDALCO,Largecap,Metals & Mining
+24-09-2024,TATAPOWER,Largecap,Power & Utilities
+27-09-2024,LMW,Largecap,Industrials
+10-10-2024,SBCL,Midcap,Metals & Mining
+21-10-2024,WENDT,Smallcap,Industrials
+06-11-2024,RAMCOIND,Smallcap,Building Materials
+26-11-2024,BIRLAMONEY,Smallcap,Financials
+28-11-2024,KARURVYSYA,Largecap,Bank
+02-12-2024,KESORAMIND,Smallcap,Miscellaneous
+04-12-2024,INDIANB,Largecap,Bank
+05-12-2024,IONEXCHANG,Smallcap,Realty
+06-12-2024,JUBLFOOD,Largecap,Consumer Discretionary
+09-12-2024,GOKEX,Midcap,Readymade Garments/Apparels
+09-12-2024,ORBTEXP,Smallcap,Textiles
+10-12-2024,ORBTEXP,Smallcap,Textiles
+18-12-2024,AURIONPRO,Smallcap,I.T
+30-12-2024,LUPIN,Largecap,Healthcare
+04-03-2025,INDIGO,Largecap,Transportation
+19-03-2025,GABRIEL,Largecap,Auto
+20-03-2025,WELCORP,Largecap,Industrials
+21-04-2025,LEMONTREE,Midcap,Services
+23-04-2025,MANORAMA,Midcap,FMCG
+29-04-2025,BEL,Largecap,Aerospace & Defence
+30-04-2025,CEATLTD,Midcap,Auto
+27-06-2025,TORNTPHARM,Largecap,Healthcare
+04-08-2025,STARCEMENT,Midcap,Building Materials
+05-09-2025,AMRUTANJAN,Smallcap,Healthcare
+15-09-2025,INOXINDIA,Largecap,Industrials
+17-09-2025,INOXINDIA,Largecap,Industrials
+17-09-2025,PNB,Largecap,Bank
+17-09-2025,TATACONSUM,Largecap,FMCG
+29-09-2025,BPCL,Largecap,Energy
+15-10-2025,AUBANK,Largecap,Bank
+28-10-2025,IDBI,Largecap,Bank
+29-10-2025,TATAPOWER,Largecap,Power & Utilities
+03-11-2025,CHOLAHLDNG,Largecap,Financials
+03-11-2025,JUBLPHARMA,Midcap,Healthcare
+16-12-2025,SILVERTUC,Smallcap,I.T
+18-12-2025,NAM-INDIA,Largecap,Financials
+24-12-2025,VISHNU,Smallcap,Chemicals
+07-01-2026,CANTABIL,Smallcap,Textiles
+28-01-2026,BEL,Largecap,Aerospace & Defence
+25-03-2026,INOXINDIA,Largecap,Industrials
+08-04-2026,DELHIVERY,Largecap,Transportation
+08-04-2026,SYRMA,Largecap,Consumer Discretionary
+15-04-2026,CGPOWER,Largecap,Industrials
+15-04-2026,KINGFA,Midcap,Plastic products
+20-05-2026,VIYASH,Midcap,Healthcare
+03-06-2026,SOUTHBANK,Midcap,Bank
+27-07-2026,ENTERO,Midcap,Healthcare
+06-08-2026,UNIONBANK,Largecap,Bank
+13-08-2026,SHAHALLOYS,Smallcap,Metals & Mining
+17-08-2026,SHAHALLOYS,Smallcap,Metals & Mining
+18-08-2026,WINDMACHIN,Smallcap,Industrials
+21-09-2026,KILITCH,Smallcap,Healthcare
+22-09-2026,KILITCH,Smallcap,Healthcare
+09-11-2026,AGARWALEYE,Midcap,Healthcare
+11-11-2026,AGARWALEYE,Midcap,Healthcare
+11-11-2026,RKFORGE,Midcap,"Castings, Forgings & Fasteners"
+20-11-2026,CUB,Largecap,Bank
+20-11-2026,PNBHOUSING,Largecap,Financials
+25-11-2026,HEROMOTOCO,Largecap,Auto
+01-12-2026,INOXINDIA,Largecap,Industrials

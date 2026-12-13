@@ -314,7 +314,7 @@ function renderSectors(d) {
   return momentum + `<h3 class="section">By scanner</h3>` + byScanner;
 }
 
-const SHORT = { "63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Wkly_upswing": "Weekly" };
+const SHORT = { "63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "6330_BO": "6330 BO", "6330": "6330 watch", "Wkly_upswing": "Weekly" };
 const scanTag = (n) => `<span class="tag">${esc(SHORT[n] || n)}</span>`;
 const rsTag = (sym) => {
   const r = state.data && state.data.rs ? state.data.rs[sym] : null;
@@ -703,7 +703,7 @@ function renderRule(d) {
 
 // ---------------------------------------------------------------- upload (straight to GitHub)
 const GH = { owner: "r11metoc", repo: "chartink", branch: "claude/scanner-github-breakout-tracking-p7spin" };
-const SCANNERS = ["63_30_daily", "Bullish_Scanner", "Wkly_upswing"];
+const SCANNERS = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "6330_BO"];
 let memToken = "";
 const getToken = () => { try { return localStorage.getItem("gh_token") || memToken; } catch { return memToken; } };
 const saveToken = (v) => { memToken = v; try { v ? localStorage.setItem("gh_token", v) : localStorage.removeItem("gh_token"); } catch { /* kept for this visit only */ } };

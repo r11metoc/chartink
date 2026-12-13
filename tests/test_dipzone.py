@@ -196,3 +196,24 @@ def test_nifty_check_compares_books():
     assert c["bot"] == {"closed": 1, "won": 0, "booked": -5000, "open": 10000}
     assert c["nifty"] == {"closed": 2, "won": 1, "booked": -1000, "open": 0}
     assert [d["symbol"] for d in c["differs"]] == ["A"]
+
+
+def test_watchlist_breakout_needs_close_above_band_and_3pct_within_3_sessions():
+    idx = pd.bdate_range("2026-01-01", periods=30)
+    close = [100.0 + (0.2 if i % 2 else -0.2) for i in range(30)]   # flat: a tight band
+    close[24] = 104.0                                                 # +3.8% close above the band
+    df = pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close}, index=idx)
+    # seen 2 sessions before the breakout: buy signal on the breakout day
+    assert dz.watch_breakout_days(df, [idx[22]]) == [idx[24]]
+    # seen 4 sessions before: too late, no signal
+    assert dz.watch_breakout_days(df, [idx[20]]) == []
+    # the watchlist day itself never counts
+    assert dz.watch_breakout_days(df, [idx[24]]) == []
+    # a smaller gain is not a breakout
+    small = df.copy()
+    small.iloc[24] = 101.5
+    assert dz.watch_breakout_days(small, [idx[22]]) == []
+
+
+def test_watchlist_scanner_is_not_a_buy_scanner():
+    assert "6330" in dz.WATCH_ONLY and dz.WATCH_ONLY["6330"] == "6330_BO"

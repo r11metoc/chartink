@@ -32,7 +32,9 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch"]
+DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "6330"]
+# 13 Dec 2026: "6330" is read as a WATCHLIST only (dipzone.WATCH_ONLY): its stocks are bought
+# only after a breakout within 3 sessions ("6330_BO"), never on the 6330 candle itself.
 # 8 Dec 2026: Dip_Watch (Chartink "Dip_Watch", leader-dip-watchlist) added as a third buy scanner;
 # the retired Wkly_upswing dropped from this list (it made every load wait the full LOAD_WAIT_S).
 # The dashboard also has Chartink's "Stockbee Market Monitor" widget: its table (first column

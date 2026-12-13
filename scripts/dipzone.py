@@ -223,6 +223,61 @@ def _completed(df: pd.DataFrame, now: datetime) -> pd.DataFrame:
     return df
 
 
+# 13 Dec 2026: Chartink "6330" (the user's scan: EMA30/63 cross + doji-like
+# candle inside a Bollinger squeeze, in an uptrend near the 52-week high) is a
+# WATCHLIST, not a buy scanner. Its stocks only become a buy signal
+# ("6330_BO") if, within WATCH_DAYS sessions after appearing, a day closes
+# above the upper Bollinger band (20,2) with a gain of at least BO_MIN_GAIN %.
+# Lab test (honest export 2019-26, 3 scanners + this, 40 orderings): 47.1% ->
+# 50.0%/yr, worst fall median -15.8% -> -15.1%, unlucky -20.1% -> -20.0%;
+# buying the 6330 candle itself added nothing (+2%/trade, bot got worse).
+WATCH_ONLY = {"6330": "6330_BO"}
+WATCH_DAYS = 3
+BO_MIN_GAIN = 3.0
+
+
+def upper_band(close: pd.Series, n: int = 20, k: float = 2.0) -> pd.Series:
+    return close.rolling(n, min_periods=n).mean() + k * close.rolling(n, min_periods=n).std(ddof=0)
+
+
+def watch_breakout_days(df: pd.DataFrame, seen_days: list[pd.Timestamp], days: int = WATCH_DAYS,
+                        min_gain: float = BO_MIN_GAIN) -> list[pd.Timestamp]:
+    """Sessions that close above the upper band with a >= min_gain % day,
+    within `days` sessions after a watchlist day (the watchlist day itself
+    does not count)."""
+    if df.empty:
+        return []
+    c = df["Close"].astype(float)
+    ok = (c > upper_band(c)) & (c >= c.shift(1) * (1 + min_gain / 100))
+    idx = df.index
+    out = set()
+    for d in seen_days:
+        p = int(idx.searchsorted(d, side="right"))   # first session after d
+        for q in range(p, min(p + days, len(idx))):
+            if bool(ok.iloc[q]):
+                out.add(idx[q])
+    return sorted(out)
+
+
+def watch_signals(conn, start_day: str, now: datetime, lookback: str) -> list[tuple[str, str, str, str]]:
+    """Derived (day, scanner, symbol, source) buy signals from the watchlist scanners."""
+    import live_signals as paper
+    from_day = (date.fromisoformat(start_day) - timedelta(days=WATCH_DAYS * 2 + 4)).isoformat()
+    out = []
+    for wname, bname in WATCH_ONLY.items():
+        seen: dict[str, set] = {}
+        for run_at, sym in conn.execute(
+                "SELECT r.run_at, s.symbol FROM results s JOIN runs r ON r.id = s.run_id "
+                "WHERE s.scanner_name = ? AND r.run_at >= ?", (wname, from_day)):
+            seen.setdefault(sym, set()).add(pd.Timestamp(paper.live_hit_date(run_at)))
+        for sym, days in seen.items():
+            df = _completed(paper._frame(conn, sym, lookback), now)
+            for b in watch_breakout_days(df, sorted(days)):
+                if b.date().isoformat() >= start_day:
+                    out.append((b.date().isoformat(), bname, sym, f"{wname} watchlist + breakout"))
+    return out
+
+
 def live_states(conn, now: datetime | None = None) -> list[dict]:
     import live_signals as paper
     import track_record
@@ -245,7 +300,12 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
     # here: apply_slots() decides (one position per stock, 15 slots), as in the
     # backtest, so a stock that got no slot can be bought on a later signal.
     active: set[tuple[str, str]] = set()
-    for day, scanner, symbol, source in paper._signals(conn, START):
+    signals = [x for x in paper._signals(conn, START) if x[1] not in WATCH_ONLY]
+    try:
+        signals = sorted(signals + watch_signals(conn, START, now, lookback))
+    except Exception as e:  # a watchlist problem must never stop the run
+        print(f"  watchlist signals unavailable ({e})")
+    for day, scanner, symbol, source in signals:
         t = pd.Timestamp(day)
         if (scanner, symbol) in active:
             out.append({"scanner": scanner, "symbol": symbol, "date": day, "source": source,
@@ -428,7 +488,8 @@ def new_events(conn, states: list[dict], now: datetime) -> list[tuple[str, dict,
     return fresh
 
 
-SHORT = {"63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "Wkly_upswing": "Weekly"}
+SHORT = {"63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "6330_BO": "6330 BO",
+         "6330": "6330 watch", "Wkly_upswing": "Weekly"}
 
 
 def format_alerts(fresh: list[tuple[str, dict, str]]) -> str | None:
