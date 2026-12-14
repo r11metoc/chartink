@@ -419,7 +419,7 @@ function renderSizer() {
         ${f("sz_entry", "Entry price (₹)", v.entry ?? "", 0.05)}${f("sz_stop", "Stop (% or price)", v.stop ?? 15, 0.5)}
       </div>
       <div id="sz_out" class="meta"></div>
-      <div class="tiny meta" style="white-space:normal">A stop under 100 is read as a %, otherwise as a price. The bot's paper book uses a fixed ₹1L a trade with a 15% stop, sold earlier on a close below the 30-day EMA (average loss about 7%). Runs on your phone only; nothing is sent.</div>
+      <div class="tiny meta" style="white-space:normal">A stop under 100 is read as a %, otherwise as a price. The bot's paper book uses a fixed ₹1L a trade with a 10% stop, sold earlier on a stop at the low of a close below the 20-day EMA. Runs on your phone only; nothing is sent.</div>
     </div></details>`;
 }
 window.sizer = function () {
@@ -473,7 +473,7 @@ function renderToday(d, part) {
         <div class="num chg ${cls(h.ret)}">${pct(h.ret)}</div></div>`),
     ...stops.map((b) => `<details class="row fs" style="display:block"><summary style="list-style:none;cursor:pointer">
         <div class="sym">🟡 Buy ${esc(b.symbol)} at next open${scanTag(b.scanner)}${rsTag(b.symbol)}${fundTag(b.fund)}${evTag(b.symbol)}</div>
-        <div class="meta">Signal ${fmtDate(b.signal)} · last ${money(b.level)} · SL 15% below the buy (≈ ${money(b.stop)})${mlTag(d, b)}</div></summary>
+        <div class="meta">Signal ${fmtDate(b.signal)} · buy above ${money(b.level)} · SL 10% below the buy (≈ ${money(b.stop)})${mlTag(d, b)}</div></summary>
         ${b.fund ? `<div class="meta" style="padding-top:6px">Fundamentals${fundLine(b.fund)}</div>` : ""}
         <button class="linkbtn" data-open="${esc(b.symbol)}">Stock details ›</button></details>`),
   ];
@@ -1103,7 +1103,7 @@ function openStock(sym) {
       const h = b.h;
       book += `<section class="card"><h2>Holding <small class="chg ${cls(h.ret)}">${pct(h.ret)} · ${rupees(h.pnl)}</small></h2>
         ${lv([["Bought", `${money(h.entry)}<br><small>${fmtDate(h.entry_date)} · ${esc(SHORT[h.scanner] || h.scanner)}</small>`], ["Now", money(h.now)],
-              ["Days", h.days ?? "–"], ["Stop (15%)", money(h.stop)], ["Sell below EMA", money(h.ma)], ["Time-out", z.rule && z.rule.slow_days ? (h.days > z.rule.slow_days ? "passed ✓" : `needs +${z.rule.slow_min}% by day ${z.rule.slow_days}`) : "–"]])}
+              ["Days", h.days ?? "–"], ["Stop (10%)", money(h.stop)], ["EMA20 (close below → stop at that low)", money(h.ma)], ["Stop at low", h.trail_stop ? money(h.trail_stop) : "–"], ["Time-out", z.rule && z.rule.slow_days ? (h.days > z.rule.slow_days ? "passed ✓" : `needs +${z.rule.slow_min}% by day ${z.rule.slow_days}`) : "–"]])}
         ${h.sell_signal ? `<div class="note"><b class="down">Sell signal: sell at the next open</b></div>` : ""}</section>`;
     } else if (b.buy) {
       book += `<section class="card"><h2>To buy at the next open</h2><div class="note">Signal ${fmtDate(b.buy.signal)} on ${esc(SHORT[b.buy.scanner] || b.buy.scanner)} · last ${money(b.buy.level)} · stop ≈ ${money(b.buy.stop)}</div></section>`;

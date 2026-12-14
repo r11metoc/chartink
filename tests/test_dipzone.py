@@ -23,9 +23,9 @@ def _bo(rows, scanner="63_30_daily", ma=50.0):
     return dz.simulate_breakout(frame(rows), 100.0, scanner, np.full(len(rows), float(ma)))
 
 
-def test_fifteen_percent_stop():
-    s = _bo([BUY, (100, 101, 99, 100), (99, 99.5, 84, 85)], "Bullish_Scanner")   # stop 85
-    assert s["status"] == "stop" and abs(s["exit"] - 85) < 1e-9
+def test_ten_percent_stop():
+    s = _bo([BUY, (100, 101, 99, 100), (99, 99.5, 89, 90)], "Bullish_Scanner")   # stop 90
+    assert s["status"] == "stop" and abs(s["exit"] - 90) < 1e-9
 
 
 def test_alerts_only_once():
@@ -62,11 +62,11 @@ def test_summary_ignores_duplicates():
 
 
 def test_same_stop_for_all_and_weekly_volatility_filter():
-    assert dz.stop_for("Wkly_upswing") == dz.stop_for("63_30_daily") == 15.0
+    assert dz.stop_for("Wkly_upswing") == dz.stop_for("63_30_daily") == 10.0
     assert not dz.passes_filter("Wkly_upswing", -2.0, 5.5) and dz.passes_filter("Wkly_upswing", -2.0, 3.0)
     assert dz.passes_filter("Bullish_Scanner", None, 9.0)
     assert dz.passes_filter("63_30_daily", -12.0, 1.0)        # no near-high filter since 27 Nov 2026
-    rows = [BUY, (100, 100, 86, 87)]   # bought 100; 12% would stop, 15% (85) not
+    rows = [BUY, (100, 100, 91, 92)]   # bought 100; 8% would stop, 10% (90) not
     assert _bo(rows, "Wkly_upswing")["status"] == "holding"
 
 

@@ -8,7 +8,7 @@ Wkly_upswing):
           open whatever the price.)
 2. exit : (14 Dec 2026) after a close below the 20-day EMA, a stop at that
           day's low; cancelled if a later close is back above the EMA. Also a
-          15% stop below the buy, the 15-session time-out (next open if not
+          10% stop below the buy (15% until 14 Dec 2026), the 15-session time-out (next open if not
           +3%) and 250 sessions (~1 year). (Before: next open after a close
           below the 30-day EMA.) Lab 2019-26, 3 scanners, 15 slots, 30
           orderings: 41.1%/yr, worst fall median -13.2%, unlucky -15.4% vs
@@ -45,7 +45,8 @@ from slot_gate import IST
 # -14.1% before; better in both 2019-22 and 2023-26. The 3/5-session
 # buy-stop and the weekly volatility filter stay: longer windows (25.9%) and
 # no filter (25.2%) both did worse.
-STOP_PCT = 15.0
+STOP_PCT = 10.0   # 14 Dec 2026, user's choice (was 15%). Lab with the new buy/sell rules (30 orderings):
+# 15% 41.1%/yr, fall -13.2% / unlucky -15.4%; 12% 39.8%, -12.9 / -15.3; 10% 39.4%, -12.1 / -16.1; 8% 39.3%, -14.1 / -15.2.
 STOP_BY_SCANNER: dict[str, float] = {}
 ATR_MAX_PCT = {"Wkly_upswing": 4.0}       # daily ATR(14) under 4% of the close
 EXIT_MA = 20          # live exit: after a close below this daily EMA, a stop goes at that day's low
