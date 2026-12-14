@@ -619,7 +619,7 @@ function renderJournal(d) {
       <b>Bought</b> ${fmtDate(t.entry_date)} at ${money(t.entry)}: signal ${fmtDate(t.signal)} on ${esc(SHORT[t.scanner] || t.scanner)},
       ${t.trigger != null && Math.abs(t.entry - t.trigger) < 0.01 ? "crossed the trigger " + money(t.trigger) : t.gap ? "gapped above the trigger " + money(t.trigger) + ", filled at the open" : "bought at the open after the signal (signal-day high " + money(t.trigger) + ")"}${t.ml != null ? ` · ML rank ${t.ml}` : ""}${t.cap ? " · " + esc(t.cap.toLowerCase()) : ""}.<br>
       ${t.open
-        ? `<b>Open</b> ${t.days} days · now ${money(t.now)} · sells after a close below the EMA (${money(t.ma)}), if not +${z.rule.slow_min || 3}% after ${z.rule.slow_days || 15} sessions, or at ${money(t.stop)}${t.sell_signal ? ` · <b class="down">sell signal: next open</b>` : ""}`
+        ? `<b>Open</b> ${t.days} days · now ${money(t.now)} · after a close below the 20-day EMA (${money(t.ma)}) sells on a stop at that day's low${t.trail_stop ? ` (now ${money(t.trail_stop)})` : ""}, if not +${z.rule.slow_min || 3}% after ${z.rule.slow_days || 15} sessions, or at ${money(t.stop)}${t.sell_signal ? ` · <b class="down">sell signal: next open</b>` : ""}`
         : `<b>Sold</b> ${fmtDate(t.exit_date)} at ${money(t.exit)} after ${t.days} days: ${why(t)}.`}
       ${miniChart(t)}
       <span class="meta"><span style="color:var(--accent)">━</span> close &nbsp;<span style="color:var(--hold)">┅</span> ${z.rule.exit_ma}-day EMA &nbsp;── trigger &nbsp;● signal / <span class="up">buy</span> / <span class="down">sell</span></span>

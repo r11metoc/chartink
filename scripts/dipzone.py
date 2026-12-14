@@ -1,16 +1,18 @@
-"""Live rule: buy at the next open after the signal, ride the trend.
+"""Live rule: buy above the signal day's high, ride the trend on the 20-day EMA.
 
 For every signal (the signal candle = the scanner's day; the whole week for
 Wkly_upswing):
-1. buy  : at the open of the next session after the signal candle closes
-          (Monday's open after a weekly signal). Changed 15 Nov 2026 from a
-          buy-stop at the candle's high for 3 sessions (5 weekly): rule lab
-          (reports/rule_lab_backtest.md, ₹10L, 15 shared slots, 2019-26)
-          31.0% a year vs 24.5%, worst fall -9.5% vs -9.4%, better in both
-          2019-22 (36.2% vs 28.7%) and 2023-26 (26.0% vs 20.5%).
-2. exit : sell at the next open after a close below the 30-day EMA,
-          a 15% stop below the buy price, or after 250 sessions (~1 year).
-The trigger (the candle's high) is kept for display only.
+1. buy  : (14 Dec 2026) when the price trades above the signal candle's high
+          within 2 sessions (filled at that high, or at the open if it gaps
+          above). No trade if it doesn't. (15 Nov - 13 Dec 2026: at the next
+          open whatever the price.)
+2. exit : (14 Dec 2026) after a close below the 20-day EMA, a stop at that
+          day's low; cancelled if a later close is back above the EMA. Also a
+          15% stop below the buy, the 15-session time-out (next open if not
+          +3%) and 250 sessions (~1 year). (Before: next open after a close
+          below the 30-day EMA.) Lab 2019-26, 3 scanners, 15 slots, 30
+          orderings: 41.1%/yr, worst fall median -13.2%, unlucky -15.4% vs
+          39.2%, -19.1%, -28.7% for the old rules.
 Market gate (7 Dec 2026, breadth.py): no buy when fewer than 40% of stocks
 were above their 40-day average on the signal day.
 Cold-streak gate (9 Dec 2026, streak.py): no buy while fewer than 35% of the
@@ -46,7 +48,13 @@ from slot_gate import IST
 STOP_PCT = 15.0
 STOP_BY_SCANNER: dict[str, float] = {}
 ATR_MAX_PCT = {"Wkly_upswing": 4.0}       # daily ATR(14) under 4% of the close
-EXIT_MA = 30          # live exit: sell at the next open after a close below this daily EMA
+EXIT_MA = 20          # live exit: after a close below this daily EMA, a stop goes at that day's low
+ENTRY_DAYS = 2        # buy only if the price trades above the signal day's high within this many sessions
+# 14 Dec 2026 (lab, 3 scanner exports 2019-26, 15 slots, 30 orderings): buy at the next open + sell next
+# open after a close below EMA30 = 39.2%/yr, worst fall median -19.1%, unlucky -28.7%; buy above the
+# signal-day high within 2 sessions + close below EMA20 -> stop at that day's low (cancelled if it closes
+# back above EMA20) = 41.1%/yr, -13.2%, -15.4%. Neighbours: 1-3 entry days, EMA15-25 all better than
+# before; EMA20 best. A stop placed straight below the EMA (no close needed) was worse (shakeouts).
 EXIT_LABEL = f"{EXIT_MA}-day EMA"
 RIDE_MAX_HOLD = 250   # sessions (~1 year) before a riding position is sold anyway
 # 27 Nov 2026: time-out added. Sell at the next open if, 15 sessions after the
@@ -155,46 +163,64 @@ def skip_reason(scanner: str, dist: float | None, atr: float | None) -> str:
 
 def simulate_breakout(fwd: pd.DataFrame, trigger: float, scanner: str, ma: np.ndarray,
                       nsell: np.ndarray | None = None) -> dict:
-    """The live rule over the daily bars after the signal bar: buy at the
-    first open, then ride until a close below the EXIT_MA-day average (`ma`
-    aligned to `fwd`). Status 'waiting for breakout' = the buy at the next
-    open is still to come (name kept for compatibility)."""
+    """The live rule over the daily bars after the signal bar: buy when the
+    price trades above the signal day's high (`trigger`) within ENTRY_DAYS
+    sessions (fill at the trigger, or the open if it gaps above), then ride
+    the EXIT_MA-day EMA (`ma`, aligned to `fwd`) - see _ride_ma."""
     o, h, l, c = (fwd[k].to_numpy(dtype=float) for k in ("Open", "High", "Low", "Close"))
     dates = fwd.index
-    out = {"trigger": trigger, "mode": "open"}
-    if len(c) == 0:
-        out["status"] = "waiting for breakout"
-        out["sessions_left"] = 1
+    out = {"trigger": trigger, "mode": "breakout"}
+    hit = bs.find_entry(o, h, trigger, ENTRY_DAYS)
+    if hit is None:
+        if len(c) < ENTRY_DAYS:
+            out["status"] = "waiting for breakout"
+            out["sessions_left"] = ENTRY_DAYS - len(c)
+            return out
+        out["status"] = "no breakout"
         return out
-    ep = float(o[0])
+    e, ep = hit
     stp = ep * (1 - stop_for(scanner) / 100)
-    out.update(breakout_date=dates[0], entry_date=dates[0], entry=ep, stop=stp, target=None, gap=False)
-    return _ride_ma(out, o, l, c, dates, 0, ep, stp, ma, nsell)
+    out.update(breakout_date=dates[e], entry_date=dates[e], entry=ep, stop=stp, target=None, gap=bool(o[e] > trigger))
+    return _ride_ma(out, o, l, c, dates, e, ep, stp, ma, nsell)
 
 
 def _ride_ma(out, o, l, c, dates, e, ep, stp, ma, nsell=None) -> dict:
+    """Ride from the buy bar `e`. Exits: the fixed stop; after a close below
+    the EMA (`ma`) a stop at that day's low (cancelled if a later close is back
+    above the EMA, status 'average' when it is hit); the time-out (next open if
+    not +SLOW_MIN_PCT % after SLOW_DAYS sessions); the shadow Nifty rule."""
     out["target"] = None
     n = len(c)
     last = min(n - 1, e + RIDE_MAX_HOLD)
+    trail = None   # stop at the low of the first close below the EMA
     for i in range(e, last + 1):
-        if i > e and o[i] <= stp:
-            return {**out, "status": "stop", "exit_date": dates[i], "exit": float(o[i])} | _ret(ep, o[i])
-        if l[i] <= stp:
-            return {**out, "status": "stop", "exit_date": dates[i], "exit": stp} | _ret(ep, stp)
-        below = i > e and not np.isnan(ma[i]) and c[i] < ma[i]
-        slow = not below and i - e == SLOW_DAYS and c[i] < ep * (1 + SLOW_MIN_PCT / 100)
+        lvl = stp if trail is None else max(stp, trail)
+        st = "average" if trail is not None and trail > stp else "stop"
+        if i > e and o[i] <= lvl:
+            return {**out, "status": st, "exit_date": dates[i], "exit": float(o[i])} | _ret(ep, o[i])
+        if l[i] <= lvl:
+            return {**out, "status": st, "exit_date": dates[i], "exit": float(lvl)} | _ret(ep, lvl)
+        if not np.isnan(ma[i]):
+            if c[i] < ma[i]:
+                trail = float(l[i]) if trail is None else trail
+            else:
+                trail = None
+        slow = i - e == SLOW_DAYS and c[i] < ep * (1 + SLOW_MIN_PCT / 100)
         nifty = nsell is not None and i > e and bool(nsell[i])
-        if below or slow or nifty:
-            st = "average" if below else "slow" if slow else "nifty"
+        if slow or nifty:
+            why = "slow" if slow else "nifty"
             if i + 1 <= n - 1:
-                return {**out, "status": st, "exit_date": dates[i + 1], "exit": float(o[i + 1]),
+                return {**out, "status": why, "exit_date": dates[i + 1], "exit": float(o[i + 1]),
                         "signal_date": dates[i], "ma": float(ma[i]) if not np.isnan(ma[i]) else None} | _ret(ep, o[i + 1])
-            return {**out, "status": "holding", "sell_signal": dates[i], "sell_why": st, "now": float(c[i]),
+            return {**out, "status": "holding", "sell_signal": dates[i], "sell_why": why, "now": float(c[i]),
                     "ma": float(ma[i]) if not np.isnan(ma[i]) else None, "sessions_left": 1} | _ret(ep, c[i])
     if e + RIDE_MAX_HOLD <= n - 1:
         return {**out, "status": "time", "exit_date": dates[last], "exit": float(c[last])} | _ret(ep, c[last])
-    return {**out, "status": "holding", "now": float(c[-1]), "ma": float(ma[n - 1]) if not np.isnan(ma[n - 1]) else None,
-            "sessions_left": e + RIDE_MAX_HOLD - (n - 1)} | _ret(ep, c[-1])
+    res = {**out, "status": "holding", "now": float(c[-1]), "ma": float(ma[n - 1]) if not np.isnan(ma[n - 1]) else None,
+           "sessions_left": e + RIDE_MAX_HOLD - (n - 1)} | _ret(ep, c[-1])
+    if trail is not None and trail > stp:
+        res["trail_stop"] = round(trail, 2)
+    return res
 
 
 def exit_line(close: pd.Series) -> np.ndarray:
@@ -347,7 +373,7 @@ def live_states(conn, now: datetime | None = None) -> list[dict]:
             df = raw
             st = live_sim(df, sig, scanner)
         if st["status"] == "waiting for breakout":
-            st["valid_until"] = df.index[sig["end_pos"]] + pd.offsets.BDay(1)
+            st["valid_until"] = df.index[sig["end_pos"]] + pd.offsets.BDay(ENTRY_DAYS)
             active.add((scanner, symbol))
         if "entry_date" in st:
             st["path"] = trade_path(df, sig["end_pos"], st.get("exit_date"))
@@ -500,7 +526,7 @@ def format_alerts(fresh: list[tuple[str, dict, str]]) -> str | None:
     lines = ["📋 <b>Today's actions</b>"]
     setups = sorted((s for _, s, k in fresh if k == "setup"), key=slot_order)
     if setups:
-        lines += ["", "<b>Buy at the next open</b>"]
+        lines += ["", f"<b>Buy above the signal-day high (next {ENTRY_DAYS} sessions)</b>"]
         for s in setups:
             ml = f" · ML {s['ml']}" if s.get("ml") is not None else ""
             ref = f" · last {s['last_close']:.2f}" if s.get("last_close") else ""
@@ -520,9 +546,9 @@ def format_alerts(fresh: list[tuple[str, dict, str]]) -> str | None:
             if s.get("sell_why") == "slow":
                 lines.append(f"🔻 <b>{s['symbol']}</b> not +{SLOW_MIN_PCT:g}% after {SLOW_DAYS} sessions · {s['ret']:+.1f}%")
             else:
-                lines.append(f"🔻 <b>{s['symbol']}</b> closed {s['now']:.2f} < {EXIT_LABEL} {s['ma']:.2f} · {s['ret']:+.1f}%")
+                lines.append(f"🔻 <b>{s['symbol']}</b> {s.get('sell_why')} · {s['ret']:+.1f}%")
     icon = {"target": "✅", "stop": "🛑", "time": "⏱", "average": "📉", "slow": "⌛"}
-    why = {"target": "target", "stop": "stop-loss", "time": "1 year", "average": f"below {EXIT_LABEL}",
+    why = {"target": "target", "stop": "stop-loss", "time": "1 year", "average": f"stop at the low of a close below the {EXIT_LABEL}",
            "slow": f"not +{SLOW_MIN_PCT:g}% after {SLOW_DAYS} sessions"}
     exits = [(s, k) for _, s, k in fresh if k in icon]
     if exits:
@@ -618,12 +644,12 @@ def dashboard_view(states: list[dict]) -> dict:
                 "cap": s.get("cap"), "priority": s.get("priority", 3), "ml": s.get("ml")}
         st = s.get("status")
         if st == "waiting for breakout":
-            buy_list.append({**base, "stage": "breakout", "level": _r(s.get("last_close")),
-                             "stop": _r(s.get("last_close", 0) * (1 - stop_for(s["scanner"]) / 100)),
+            buy_list.append({**base, "stage": "breakout", "level": _r(s.get("trigger")),
+                             "stop": _r((s.get("trigger") or 0) * (1 - stop_for(s["scanner"]) / 100)),
                              "valid_until": _iso(s.get("valid_until"))})
         if "entry_date" in s:
             trade = {**base, "entry_date": _iso(s["entry_date"]), "entry": _r(s["entry"]),
-                     "target": _r(s.get("target")), "stop": _r(s["stop"]), "ma": _r(s.get("ma")),
+                     "target": _r(s.get("target")), "stop": _r(s["stop"]), "ma": _r(s.get("ma")), "trail_stop": _r(s.get("trail_stop")),
                      "sell_signal": _iso(s.get("sell_signal")), "sell_why": s.get("sell_why"), "gap": s.get("gap"), "path": s.get("path"),
                      "status": st, "exit_date": _iso(s.get("exit_date")), "exit": _r(s.get("exit")), "exit_by": _iso(
                          pd.Timestamp(s["entry_date"]) + pd.offsets.BDay(RIDE_MAX_HOLD)), "ret": s.get("ret")}
@@ -713,8 +739,8 @@ def backtest_section(hits: pd.DataFrame, prices: dict[str, pd.DataFrame], d: pd.
     if d.empty:
         return []
     L = ["", "## Breakout rule (the live alert rule)", "",
-         f"Buy at the next open after the signal candle (Monday's open after a weekly signal). "
-         f"Sell at the next open after a close below the {EXIT_LABEL}, "
+         f"Buy when the price trades above the signal day's high within {ENTRY_DAYS} sessions. "
+         f"After a close below the {EXIT_LABEL}, sell on a stop at that day's low (cancelled if it closes back above), "
          f"a {STOP_PCT:g}% stop" + (f" ({', '.join(f'{k} {v:g}%' for k, v in STOP_BY_SCANNER.items())})" if STOP_BY_SCANNER else "")
          + f", at the next open if not +{SLOW_MIN_PCT:g}% after {SLOW_DAYS} sessions, or after {RIDE_MAX_HOLD} sessions. "
          f"Wkly_upswing only when daily ATR(14) is under {ATR_MAX_PCT.get('Wkly_upswing', 0):g}% of the close. "

@@ -36,7 +36,7 @@ def test_alerts_only_once():
     s = {"scanner": "63_30_daily", "symbol": "AAA", "date": "2026-01-08", "status": "waiting for breakout",
          "trigger": 100.0, "ml": 80}
     first = dz.new_events(conn, [s], now)
-    assert [k for _, _, k in first] == ["setup"] and "Buy at the next open" in dz.format_alerts(first)
+    assert [k for _, _, k in first] == ["setup"] and "Buy above the signal-day high" in dz.format_alerts(first)
     assert "ML 80" in dz.format_alerts(first)
     assert dz.new_events(conn, [s], now) == []
 
@@ -82,31 +82,36 @@ def test_live_rule_rides_until_close_below_average():
     assert s["status"] == "average" and s["exit"] == 108 and s["target"] is None
 
 
-def test_live_rule_sell_signal_on_last_close():
-    rows = [BUY, (101, 112, 100.5, 111), (111, 111, 108, 109)]   # today's close is below 110
+def test_close_below_ema_puts_a_stop_at_that_days_low():
+    rows = [BUY, (101, 112, 100.5, 111), (111, 111, 108, 109)]   # today's close is below 110: stop at 108
     s = _bo(rows, ma=110)
-    assert s["status"] == "holding" and s["sell_signal"] == frame(rows).index[-1]
-    kinds = [k for _, _, k in dz.events([{"scanner": "63_30_daily", "symbol": "AAA", "date": "2026-01-02", **s}],
-                                        frame(rows).index[-1].to_pydatetime())]
-    assert "sell" in kinds
+    assert s["status"] == "holding" and s["trail_stop"] == 108
 
 
-def test_breakout_buy_fills_at_trigger_then_rides():
+def test_stop_at_low_is_hit_next_day():
+    rows = [BUY, (101, 112, 100.5, 111), (111, 111, 108, 109), (108.5, 109, 107, 107.5)]
+    s = _bo(rows, ma=110)
+    assert s["status"] == "average" and s["exit"] == 108
+
+
+def test_stop_at_low_is_cancelled_by_a_close_back_above():
     import numpy as np
-    rows = [(99, 101, 98, 100.5), (101, 106, 100, 105), (105, 110, 104, 109),   # bought at the first open, 99
-            (109, 109, 103, 104), (104, 104, 102, 103)]                        # closes below 105 -> sell next open
-    s = dz.simulate_breakout(frame(rows), 100.0, "Bullish_Scanner", np.full(len(rows), 105.0))
-    assert s["entry"] == 99.0 and s["entry_date"] == frame(rows).index[0]
-    assert s["status"] == "average" and s["exit"] == 104
+    rows = [BUY, (101, 112, 100.5, 111), (111, 111, 108, 109), (109, 113, 108.5, 112), (112, 112, 107, 111)]
+    ma = np.array([90, 110, 110, 110, 105.0])   # day 3 closes back above: the 108 stop is cancelled
+    s = dz.simulate_breakout(frame(rows), 100.0, "Bullish_Scanner", ma)
+    assert s["status"] == "holding" and "trail_stop" not in s
 
 
-def test_buys_at_next_open_whatever_the_trigger():
+def test_buys_only_above_the_signal_high_within_two_sessions():
     import numpy as np
-    for bar in [(103, 104, 102, 103.5), (98, 99, 97, 98)]:   # above or below the 100 trigger
-        s = dz.simulate_breakout(frame([bar]), 100.0, "Bullish_Scanner", np.full(1, 90.0))
-        assert s["entry"] == bar[0] and s["status"] == "holding"
-    w = dz.simulate_breakout(frame([])[["Open", "High", "Low", "Close"]], 100.0, "Bullish_Scanner", np.full(0, 90.0))
-    assert w["status"] == "waiting for breakout" and w["sessions_left"] == 1   # buy at the next open
+    s = dz.simulate_breakout(frame([(99, 100.5, 98, 100), (100, 103, 99, 102)]), 101.0, "Bullish_Scanner", np.full(2, 90.0))
+    assert s["entry"] == 101.0 and s["entry_date"] == frame([BUY, BUY]).index[1] and not s["gap"]
+    g = dz.simulate_breakout(frame([(103, 104, 102, 103.5)]), 101.0, "Bullish_Scanner", np.full(1, 90.0))
+    assert g["entry"] == 103 and g["gap"]                                  # gapped above: filled at the open
+    n = dz.simulate_breakout(frame([(99, 100, 98, 99), (99, 100.5, 98, 99)]), 101.0, "Bullish_Scanner", np.full(2, 90.0))
+    assert n["status"] == "no breakout"                                    # never above 101 in 2 sessions
+    w = dz.simulate_breakout(frame([(99, 100, 98, 99)]), 101.0, "Bullish_Scanner", np.full(1, 90.0))
+    assert w["status"] == "waiting for breakout" and w["sessions_left"] == 1
 
 
 def test_apply_slots_limits_and_prefers_midcaps():
@@ -133,12 +138,12 @@ def test_apply_slots_one_position_per_stock():
     assert [x["status"] for x in dz.apply_slots([a, b], slots=15)] == ["holding", "no slot"]
 
 
-def test_exit_line_is_30_day_ema():
+def test_exit_line_is_20_day_ema():
     import numpy as np
     c = pd.Series(np.arange(1, 61, dtype=float))
     line = dz.exit_line(c)
-    assert np.isnan(line[28]) and not np.isnan(line[29])
-    assert abs(line[-1] - c.ewm(span=30, adjust=False).mean().iloc[-1]) < 1e-9
+    assert np.isnan(line[18]) and not np.isnan(line[19])
+    assert abs(line[-1] - c.ewm(span=20, adjust=False).mean().iloc[-1]) < 1e-9
 
 
 def test_no_slot_stock_can_be_bought_on_a_later_signal():
