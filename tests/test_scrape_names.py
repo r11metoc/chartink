@@ -19,3 +19,10 @@ def test_missing_widget_is_left_out():
 def test_untrusted_titles_fall_back():
     assert match_names([None, None], NAMES) is None
     assert match_names(["Bullish_Scanner", "Bullish_Scanner"], NAMES) is None
+
+
+def test_renamed_widget_keeps_internal_name():
+    from scrape_dashboard import DEFAULT_SCANNER_NAMES, internal_name
+    assert "SMA_High" in DEFAULT_SCANNER_NAMES
+    assert internal_name("SMA_High") == "63_30_daily"
+    assert internal_name("Dip_Watch") == "Dip_Watch"

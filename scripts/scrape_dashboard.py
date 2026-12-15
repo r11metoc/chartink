@@ -32,7 +32,15 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["63_30_daily", "Bullish_Scanner", "Dip_Watch", "6330"]
+DEFAULT_SCANNER_NAMES = ["SMA_High", "Bullish_Scanner", "Dip_Watch", "6330"]
+# 15 Dec 2026: the user renamed the Ema30_63 widget to "SMA_High" (new logic: close crosses above
+# SMA(high,20), volume >= 0.8x 50-day average, 50-day U shape). The bot keeps filing it under its
+# old internal name, so history, backtest files, the ranker and the app stay unchanged.
+WIDGET_ALIASES = {"SMA_High": "63_30_daily"}
+
+
+def internal_name(widget_title: str) -> str:
+    return WIDGET_ALIASES.get(widget_title, widget_title)
 # 13 Dec 2026: "6330" is read as a WATCHLIST only (dipzone.WATCH_ONLY): its stocks are bought
 # only after a breakout within 3 sessions ("6330_BO"), never on the 6330 candle itself.
 # 8 Dec 2026: Dip_Watch (Chartink "Dip_Watch", leader-dip-watchlist) added as a third buy scanner;
@@ -243,6 +251,7 @@ def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
             print(f"Warning: no table found for {', '.join(missing)} (still loading or removed from the dashboard)")
         for result in results:
             result.rows = [r for r in result.rows if sum(1 for v in r.values() if str(v).strip()) >= 3]
+            result.scanner_name = internal_name(result.scanner_name)
         return results
 
     results = []
@@ -267,6 +276,7 @@ def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
     # count toward the positional naming above, but it isn't a stock.
     for result in results:
         result.rows = [r for r in result.rows if sum(1 for v in r.values() if str(v).strip()) >= 3]
+        result.scanner_name = internal_name(result.scanner_name)
     return results
 
 
