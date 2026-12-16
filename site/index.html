@@ -314,7 +314,7 @@ function renderSectors(d) {
   return momentum + `<h3 class="section">By scanner</h3>` + byScanner;
 }
 
-const SHORT = { "63_30_daily": "63/30", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "6330_BO": "6330 BO", "6330": "6330 watch", "Wkly_upswing": "Weekly" };
+const SHORT = { "63_30_daily": "U Reclaim", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "6330_BO": "6330 BO", "6330": "6330 watch", "Wkly_upswing": "Weekly" };
 const scanTag = (n) => `<span class="tag">${esc(SHORT[n] || n)}</span>`;
 const rsTag = (sym) => {
   const r = state.data && state.data.rs ? state.data.rs[sym] : null;
@@ -672,7 +672,7 @@ function renderRule(d) {
     In the 2019–26 test (₹10L, 15 shared slots) buying at the next open made 31.0% a year vs 24.5% for the buy-stop, with the same worst fall (−9.5%).<br><br>
     <b>Sell</b>: at the next open after a close below the ${r.exit_ma}-day EMA, or if not +${r.slow_min || 3}% after ${r.slow_days || 15} sessions (time-out), or at the ${r.stop}% stop-loss, or after a year.<br><br>
     <b>Slots</b>: 15 positions of about 6.7% each, one per stock. If short of slots on a day, ${r.ml_on ? "the <b>ML ranker</b> decides who goes first (highest ML rank first; More → ML)" : "mid caps first, then large, then small (the ML ranker is off: More → ML)"}.<br><br>
-    <b>Filters</b>: Weekly only takes calmer stocks (daily range under ${Object.values(r.atr_max || {})[0] || 4}%); ${Object.keys(r.near_high || {}).length ? `63/30 only within ${Object.values(r.near_high)[0]}% of the 52-week high.` : ""}<br><br>
+    <b>Filters</b>: Weekly only takes calmer stocks (daily range under ${Object.values(r.atr_max || {})[0] || 4}%); ${Object.keys(r.near_high || {}).length ? `U Reclaim only within ${Object.values(r.near_high)[0]}% of the 52-week high.` : ""}<br><br>
     Paper trades of ₹1L each; returns are after 0.25% costs. Not advice.`)
   + sec("Scans and alerts", `
     Scans at 10:00, 13:00 and 15:00 IST (within about 15 minutes), Monday to Friday; the header shows the next one.
