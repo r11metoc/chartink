@@ -1,12 +1,12 @@
 # ML signal ranker
 
-Trained 2026-12-16 on 2,383 closed trades (2019-03-13 to 2026-12-16) by `scripts/ranker.py`.
+Trained 2026-12-16 on 2,384 closed trades (2019-03-13 to 2026-12-16) by `scripts/ranker.py`.
 
 **Status: OFF**: the fixed order (mid, large, small caps) stays; the ranker is shown for information.
 
 ## Walk-forward test (each year scored by a model trained only on earlier years)
 
-1,578 trades. AUC 0.522 (0.5 = coin toss). Average return per trade by score, lowest fifth to highest: +2.6%, +3.1%, +5.3%, +4.9%, +4.4%.
+1,578 trades. AUC 0.522 (0.5 = coin toss). Average return per trade by score, lowest fifth to highest: +2.7%, +3.1%, +5.3%, +5.0%, +4.4%.
 
 | ₹10L, 15 slots | Fixed order | ML order |
 |---|---|---|
@@ -18,10 +18,10 @@ Trained 2026-12-16 on 2,383 closed trades (2019-03-13 to 2026-12-16) by `scripts
 | Year | Trades | Top half | Bottom half |
 |---|---|---|---|
 | 2022 | 210 | +1.61% | +1.88% |
-| 2023 | 413 | +9.43% | +8.77% |
-| 2024 | 530 | +5.13% | +1.05% |
-| 2025 | 162 | +6.93% | -0.46% |
-| 2026 | 263 | +0.49% | +0.67% |
+| 2023 | 413 | +9.65% | +8.54% |
+| 2024 | 530 | +5.11% | +1.07% |
+| 2025 | 162 | +6.66% | -0.19% |
+| 2026 | 263 | +0.49% | +0.68% |
 
 ## Checks
 
@@ -35,11 +35,11 @@ Trained 2026-12-16 on 2,383 closed trades (2019-03-13 to 2026-12-16) by `scripts
 - traded value (size/liquidity): -0.37
 - distance above the 20-day average: -0.30
 - speed of the leg: +0.28
-- distance above the 200-day average: -0.28
+- distance above the 200-day average: -0.27
 - nearness to the 52-week high: +0.21
-- size of the leg into the base: +0.18
-- smallcap: -0.14
-- daily range (ATR %): -0.12
+- size of the leg into the base: +0.17
+- smallcap: -0.15
+- daily range (ATR %): -0.13
 - RSI(14): +0.11
 - depth of the 30-day base: +0.10
 
