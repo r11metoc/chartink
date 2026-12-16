@@ -515,7 +515,7 @@ def new_events(conn, states: list[dict], now: datetime) -> list[tuple[str, dict,
     return fresh
 
 
-SHORT = {"63_30_daily": "U Reclaim", "Bullish_Scanner": "Bullish", "Dip_Watch": "Dip", "6330_BO": "6330 BO",
+SHORT = {"63_30_daily": "Trend Cross", "U_Reclaim": "U Reclaim", "Bullish_Scanner": "Leader", "Dip_Watch": "Dip", "6330_BO": "6330 BO",
          "6330": "6330 watch", "Wkly_upswing": "Weekly"}
 
 

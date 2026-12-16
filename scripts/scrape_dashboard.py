@@ -32,13 +32,18 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["U_Reclaim", "Bullish_Scanner", "Dip_Watch", "6330"]
+DEFAULT_SCANNER_NAMES = ["Trend_Cross", "U_Reclaim", "Leader_Entry"]
 # 15 Dec 2026: the user renamed the Ema30_63 widget to "SMA_High" (new logic: close crosses above
 # SMA(high,20), volume >= 0.8x 50-day average, 50-day U shape). The bot keeps filing it under its
 # old internal name, so history, backtest files, the ranker and the app stay unchanged.
 # 17 Dec 2026: renamed again, SMA_High -> "U_Reclaim" (deep U, back near the old high, close crosses
 # above SMA(high,20)). Old titles stay mapped so a stale widget name still files correctly.
-WIDGET_ALIASES = {"U_Reclaim": "63_30_daily", "SMA_High": "63_30_daily"}
+# 17 Dec 2026: Atlas trimmed to three scanners (user's choice):
+#   Trend_Cross  = the classic Ema30_63 logic (EMA30 crossed EMA63 in 10 days, band breakout) -> 63_30_daily
+#   U_Reclaim    = deep U back near the old high, close crosses above SMA(high,20) -> its own name
+#   Leader_Entry = Power_Play flag breakout OR Dip_Watch EMA30 dip (weekly RSI dropped) -> Bullish_Scanner
+# 6330 and Dip_Watch widgets were deleted. Internal names keep history, backtests and the ranker intact.
+WIDGET_ALIASES = {"Trend_Cross": "63_30_daily", "Leader_Entry": "Bullish_Scanner", "SMA_High": "U_Reclaim"}
 
 
 def internal_name(widget_title: str) -> str:

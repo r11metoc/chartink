@@ -23,7 +23,8 @@ def test_untrusted_titles_fall_back():
 
 def test_renamed_widget_keeps_internal_name():
     from scrape_dashboard import DEFAULT_SCANNER_NAMES, internal_name
-    assert "U_Reclaim" in DEFAULT_SCANNER_NAMES
-    assert internal_name("U_Reclaim") == "63_30_daily"
-    assert internal_name("SMA_High") == "63_30_daily"
+    assert DEFAULT_SCANNER_NAMES == ["Trend_Cross", "U_Reclaim", "Leader_Entry"]
+    assert internal_name("Trend_Cross") == "63_30_daily"
+    assert internal_name("Leader_Entry") == "Bullish_Scanner"
+    assert internal_name("U_Reclaim") == "U_Reclaim"
     assert internal_name("Dip_Watch") == "Dip_Watch"
