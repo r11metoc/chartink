@@ -1,6 +1,6 @@
 # If I had bought every scanner stock
 
-Generated 2026-12-16 18:14 UTC by `scripts/stock_outcomes.py` from `data/backtest/*.csv` plus the bot's live triggers.
+Generated 2026-12-19 09:24 UTC by `scripts/stock_outcomes.py` from `data/backtest/*.csv` plus the bot's live triggers.
 
 **Rule:** buy when price crosses the signal candle's high within 3 sessions (5 for `Wkly_upswing`), filled at the trigger or at the open on a gap-up; then hold. No stop, no target, no costs. **Short** = 2 weeks / 1 month, **Medium** = 3 / 6 months, **Long** = 1 / 2 years. **Beat Nifty 500** = share of buys that did better than the index over the same days. Recent buys only count for horizons that have fully passed.
 
@@ -10,15 +10,16 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 | Scanner | Signals | Bought | 1 month avg | 6 months avg | 1 year avg | 2 years avg | 1 year vs Nifty 500 |
 |---|---|---|---|---|---|---|---|
-| 6330 | 16 | 10 | – | – | – | – | – |
+| 6330 | 16 | 12 | – | – | – | – | – |
 | 6330_BO | 298 | 246 | +3.3% | +12.2% | +16.6% | +43.9% | +7.0% |
-| 63_30_daily | 1024 | 817 | +5.1% | +17.1% | +29.9% | +68.3% | +18.8% |
-| Bullish_Scanner | 828 | 718 | +6.0% | +29.1% | +50.3% | +71.1% | +29.4% |
-| Dip_Watch | 863 | 763 | +6.5% | +37.0% | +60.3% | +71.4% | +44.1% |
+| 63_30_daily | 1025 | 824 | +5.1% | +17.0% | +29.9% | +68.0% | +18.8% |
+| Bullish_Scanner | 833 | 720 | +5.9% | +29.1% | +50.3% | +71.1% | +29.4% |
+| Dip_Watch | 863 | 763 | +6.5% | +37.0% | +60.3% | +71.2% | +44.1% |
+| U_Reclaim | 5 | 0 | – | – | – | – | – |
 
 ## 6330
 
-16 signals (14 Dec 2026 to 16 Dec 2026): 10 bought, 0 never crossed the trigger, 0 without Yahoo prices, 6 still pending.
+16 signals (14 Dec 2026 to 16 Dec 2026): 12 bought, 3 never crossed the trigger, 0 without Yahoo prices, 1 still pending.
 
 | Term | Horizon | Trades | Up | Avg | Median | Avg best / worst | Nifty 500 avg | Beat Nifty 500 | Avg vs Nifty 500 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -48,7 +49,7 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 | Term | Horizon | Trades | Up | Avg | Median | Avg best / worst | Nifty 500 avg | Beat Nifty 500 | Avg vs Nifty 500 |
 |---|---|---|---|---|---|---|---|---|---|
-| Short | 2 weeks | 245 | 55% | +2.0% | +0.7% | +6.7% / -4.2% | +0.9% | 50% | +1.0% |
+| Short | 2 weeks | 246 | 55% | +2.0% | +0.7% | +6.7% / -4.2% | +0.9% | 50% | +1.1% |
 | Short | 1 month | 242 | 54% | +3.3% | +1.9% | +11.3% / -6.2% | +1.4% | 50% | +1.9% |
 | Medium | 3 months | 237 | 59% | +8.4% | +5.8% | +23.9% / -11.4% | +3.5% | 52% | +4.8% |
 | Medium | 6 months | 232 | 58% | +12.2% | +6.8% | +34.7% / -15.8% | +5.2% | 53% | +7.1% |
@@ -129,23 +130,23 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 ## 63_30_daily
 
-1024 signals (12 Mar 2019 to 16 Dec 2026): 817 bought, 189 never crossed the trigger, 10 without Yahoo prices, 8 still pending.
+1025 signals (12 Mar 2019 to 18 Dec 2026): 824 bought, 190 never crossed the trigger, 10 without Yahoo prices, 1 still pending.
 
 | Term | Horizon | Trades | Up | Avg | Median | Avg best / worst | Nifty 500 avg | Beat Nifty 500 | Avg vs Nifty 500 |
 |---|---|---|---|---|---|---|---|---|---|
-| Short | 2 weeks | 806 | 56% | +3.4% | +1.3% | +7.6% / -4.2% | +0.6% | 53% | +2.8% |
-| Short | 1 month | 784 | 59% | +5.1% | +2.7% | +12.5% / -6.0% | +1.3% | 54% | +3.8% |
+| Short | 2 weeks | 808 | 56% | +3.4% | +1.3% | +7.7% / -4.2% | +0.6% | 53% | +2.8% |
+| Short | 1 month | 787 | 59% | +5.1% | +2.7% | +12.5% / -6.0% | +1.3% | 54% | +3.8% |
 | Medium | 3 months | 757 | 61% | +11.5% | +6.3% | +26.2% / -10.4% | +3.2% | 55% | +8.3% |
-| Medium | 6 months | 734 | 63% | +17.1% | +8.8% | +39.0% / -13.8% | +5.8% | 57% | +11.3% |
+| Medium | 6 months | 735 | 63% | +17.0% | +9.0% | +39.0% / -13.8% | +5.8% | 57% | +11.3% |
 | Long | 1 year | 696 | 63% | +29.9% | +15.0% | +63.1% / -18.8% | +11.1% | 54% | +18.8% |
-| Long | 2 years | 619 | 70% | +68.3% | +30.3% | +118.0% / -22.3% | +27.1% | 52% | +41.1% |
+| Long | 2 years | 622 | 70% | +68.0% | +30.2% | +117.6% / -22.4% | +27.0% | 51% | +40.9% |
 
 ### By market cap
 
 | Marketcap | 1 month: n / up / avg / vs index | 6 months: n / up / avg / vs index | 1 year: n / up / avg / vs index |
 |---|---|---|---|
-| Unknown | 3 / – / – / – | 0 / – / – / – | 0 / – / – / – |
-| Largecap | 234 / 60% / +2.7% / +1.7% | 214 / 63% / +13.9% / +9.7% | 202 / 68% / +29.8% / +20.0% |
+| Unknown | 5 / – / – / – | 0 / – / – / – | 0 / – / – / – |
+| Largecap | 235 / 60% / +2.6% / +1.6% | 215 / 63% / +13.9% / +9.7% | 202 / 68% / +29.8% / +20.0% |
 | Midcap | 222 / 61% / +6.5% / +5.4% | 208 / 69% / +24.1% / +18.6% | 196 / 63% / +45.3% / +33.9% |
 | Smallcap | 325 / 57% / +6.1% / +4.4% | 312 / 59% / +14.6% / +7.5% | 298 / 59% / +19.8% / +8.0% |
 
@@ -160,19 +161,19 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | 2023 | 155 / 72% / +9.5% / +6.0% | 155 / 86% / +39.9% / +22.7% | 155 / 88% / +65.7% / +33.6% |
 | 2024 | 191 / 53% / +3.3% / +2.8% | 191 / 55% / +9.0% / +6.3% | 191 / 48% / +4.5% / +1.3% |
 | 2025 | 59 / 42% / +0.7% / -0.1% | 59 / 42% / +3.1% / +3.5% | 57 / 54% / +15.9% / +15.3% |
-| 2026 | 86 / 53% / +1.2% / +1.1% | 36 / 64% / +14.9% / +14.2% | 0 / – / – / – |
+| 2026 | 89 / 53% / +1.0% / +0.9% | 37 / 65% / +14.7% / +13.9% | 0 / – / – / – |
 
 ### By sector (20+ buys)
 
 | Sector | 1 month: n / up / avg / vs index | 6 months: n / up / avg / vs index | 1 year: n / up / avg / vs index |
 |---|---|---|---|
-| Auto | 82 / 60% / +4.2% / +2.6% | 76 / 70% / +16.8% / +8.7% | 71 / 72% / +38.3% / +25.0% |
+| Auto | 82 / 60% / +4.2% / +2.6% | 77 / 70% / +16.7% / +8.7% | 71 / 72% / +38.3% / +25.0% |
 | Bank | 32 / 62% / +3.5% / +2.0% | 23 / 83% / +21.9% / +16.1% | 21 / 76% / +29.9% / +17.2% |
 | Building Materials | 35 / 69% / +7.8% / +6.3% | 35 / 46% / +0.2% / -4.2% | 35 / 49% / +5.8% / -4.4% |
 | Chemicals | 71 / 63% / +6.8% / +4.8% | 69 / 59% / +12.3% / +5.3% | 67 / 60% / +21.4% / +11.9% |
 | Consumer Discretionary | 31 / 55% / +8.6% / +7.1% | 30 / 53% / +16.6% / +13.3% | 29 / 52% / +53.7% / +35.7% |
 | FMCG | 62 / 53% / +4.9% / +3.3% | 59 / 56% / +14.6% / +8.9% | 57 / 68% / +25.9% / +16.0% |
-| Financials | 66 / 56% / +1.6% / +0.4% | 63 / 67% / +20.9% / +15.1% | 56 / 75% / +33.9% / +20.7% |
+| Financials | 67 / 55% / +1.4% / +0.3% | 63 / 67% / +20.9% / +15.1% | 56 / 75% / +33.9% / +20.7% |
 | Healthcare | 53 / 53% / +2.5% / +0.9% | 47 / 64% / +8.9% / +5.6% | 45 / 64% / +19.4% / +7.3% |
 | I.T | 32 / 62% / +7.4% / +5.6% | 27 / 70% / +24.3% / +16.9% | 25 / 52% / +21.4% / +6.7% |
 | Industrials | 64 / 61% / +5.3% / +4.4% | 64 / 64% / +20.9% / +15.3% | 61 / 64% / +38.2% / +25.7% |
@@ -228,13 +229,13 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 ## Bullish_Scanner
 
-828 signals (05 Apr 2019 to 16 Dec 2026): 718 bought, 95 never crossed the trigger, 14 without Yahoo prices, 1 still pending.
+833 signals (05 Apr 2019 to 18 Dec 2026): 720 bought, 95 never crossed the trigger, 14 without Yahoo prices, 4 still pending.
 
 | Term | Horizon | Trades | Up | Avg | Median | Avg best / worst | Nifty 500 avg | Beat Nifty 500 | Avg vs Nifty 500 |
 |---|---|---|---|---|---|---|---|---|---|
-| Short | 2 weeks | 702 | 55% | +2.4% | +1.3% | +6.9% / -4.3% | +1.0% | 49% | +1.5% |
-| Short | 1 month | 686 | 61% | +6.0% | +3.7% | +12.8% / -6.1% | +2.2% | 53% | +3.8% |
-| Medium | 3 months | 642 | 66% | +17.3% | +11.1% | +30.5% / -10.5% | +6.3% | 56% | +11.0% |
+| Short | 2 weeks | 704 | 55% | +2.4% | +1.3% | +6.9% / -4.4% | +1.0% | 49% | +1.4% |
+| Short | 1 month | 696 | 60% | +5.9% | +3.6% | +12.6% / -6.2% | +2.2% | 53% | +3.7% |
+| Medium | 3 months | 643 | 65% | +17.3% | +11.1% | +30.5% / -10.5% | +6.3% | 56% | +11.0% |
 | Medium | 6 months | 612 | 69% | +29.1% | +18.9% | +50.0% / -13.5% | +12.1% | 58% | +17.1% |
 | Long | 1 year | 602 | 67% | +50.3% | +28.7% | +86.8% / -17.4% | +20.9% | 54% | +29.4% |
 | Long | 2 years | 526 | 70% | +71.1% | +42.7% | +133.6% / -21.3% | +33.8% | 53% | +37.3% |
@@ -243,9 +244,9 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 | Marketcap | 1 month: n / up / avg / vs index | 6 months: n / up / avg / vs index | 1 year: n / up / avg / vs index |
 |---|---|---|---|
-| Unknown | 6 / – / – / – | 0 / – / – / – | 0 / – / – / – |
-| Largecap | 293 / 62% / +5.4% / +2.8% | 262 / 70% / +30.2% / +17.3% | 260 / 71% / +52.0% / +30.2% |
-| Midcap | 183 / 64% / +7.2% / +5.1% | 165 / 73% / +29.2% / +16.2% | 161 / 72% / +56.0% / +33.7% |
+| Unknown | 10 / 80% / +4.6% / +0.8% | 0 / – / – / – | 0 / – / – / – |
+| Largecap | 297 / 61% / +5.2% / +2.7% | 262 / 70% / +30.2% / +17.3% | 260 / 71% / +52.0% / +30.2% |
+| Midcap | 185 / 64% / +7.2% / +5.0% | 165 / 73% / +29.2% / +16.2% | 161 / 72% / +56.0% / +33.7% |
 | Smallcap | 204 / 55% / +5.8% / +4.0% | 185 / 63% / +27.6% / +17.5% | 181 / 56% / +42.8% / +24.5% |
 
 ### By year bought
@@ -259,7 +260,7 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | 2023 | 117 / 66% / +7.9% / +5.0% | 117 / 74% / +38.6% / +20.7% | 117 / 78% / +74.9% / +42.7% |
 | 2024 | 82 / 52% / +4.1% / +4.0% | 82 / 55% / +12.9% / +7.7% | 82 / 48% / +8.9% / +4.6% |
 | 2025 | 67 / 61% / +5.2% / +4.3% | 67 / 58% / +20.9% / +22.9% | 64 / 55% / +42.6% / +44.8% |
-| 2026 | 81 / 59% / +5.4% / +4.4% | 7 / – / – / – | 0 / – / – / – |
+| 2026 | 91 / 57% / +4.5% / +3.5% | 7 / – / – / – | 0 / – / – / – |
 
 ### By sector (20+ buys)
 
@@ -270,7 +271,7 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | Chemicals | 35 / 66% / +4.3% / +1.9% | 32 / 72% / +20.3% / +7.7% | 32 / 72% / +53.2% / +26.9% |
 | Consumer Discretionary | 37 / 73% / +10.2% / +8.9% | 35 / 71% / +26.7% / +19.8% | 35 / 51% / +61.9% / +47.6% |
 | Financials | 60 / 53% / +3.0% / +1.8% | 60 / 62% / +13.7% / +6.0% | 59 / 64% / +26.9% / +13.6% |
-| Healthcare | 34 / 68% / +7.1% / +4.2% | 28 / 61% / +19.0% / +3.9% | 27 / 67% / +35.8% / +12.6% |
+| Healthcare | 35 / 69% / +7.0% / +4.0% | 28 / 61% / +19.0% / +3.9% | 27 / 67% / +35.8% / +12.6% |
 | I.T | 78 / 68% / +4.5% / +1.6% | 77 / 66% / +26.8% / +13.3% | 76 / 63% / +48.0% / +25.1% |
 | Industrials | 75 / 60% / +8.6% / +7.3% | 58 / 78% / +43.2% / +31.6% | 58 / 76% / +83.6% / +62.9% |
 | Metals & Mining | 53 / 70% / +8.3% / +5.5% | 53 / 72% / +37.4% / +25.8% | 52 / 63% / +45.2% / +24.7% |
@@ -330,10 +331,10 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 |---|---|---|---|---|---|---|---|---|---|
 | Short | 2 weeks | 758 | 57% | +3.5% | +2.5% | +9.0% / -5.1% | +0.7% | 54% | +2.8% |
 | Short | 1 month | 754 | 58% | +6.5% | +3.5% | +15.2% / -7.3% | +1.8% | 54% | +4.6% |
-| Medium | 3 months | 719 | 64% | +19.7% | +10.2% | +35.9% / -11.7% | +5.7% | 55% | +14.0% |
+| Medium | 3 months | 724 | 64% | +19.7% | +10.2% | +35.9% / -11.7% | +5.7% | 55% | +14.0% |
 | Medium | 6 months | 682 | 69% | +37.0% | +23.6% | +63.4% / -15.0% | +10.7% | 64% | +26.2% |
 | Long | 1 year | 676 | 66% | +60.3% | +31.4% | +110.1% / -19.2% | +16.2% | 58% | +44.1% |
-| Long | 2 years | 641 | 67% | +71.4% | +33.5% | +154.5% / -24.2% | +25.5% | 54% | +45.9% |
+| Long | 2 years | 642 | 67% | +71.2% | +33.5% | +154.3% / -24.2% | +25.4% | 54% | +45.8% |
 
 ### By market cap
 
@@ -419,36 +420,33 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | INDOTECH | 2023-11-08 | 546.50 | +409.0% | +28.0% |
 | TITAGARH | 2022-12-21 | 211.80 | +392.7% | +23.6% |
 
+## U_Reclaim
+
+5 signals (17 Dec 2026 to 18 Dec 2026): 0 bought, 0 never crossed the trigger, 0 without Yahoo prices, 5 still pending.
+
+
 ## If I had bought on the alerts
 
-Every buy alert from 2019-05-21 (when all three scanners have backtest data) to 2026-12-16, starting with ₹10L: each buy is 1/15 of the portfolio's value at the time (profits reinvested), at most 15 open, first come first served, one position per stock, after costs.
+Every buy alert from 2026-12-15 (when all three scanners have backtest data) to 2026-12-18, starting with ₹10L: each buy is 1/15 of the portfolio's value at the time (profits reinvested), at most 15 open, first come first served, one position per stock, after costs.
 
 | Scanner | Trades | Win rate | Avg | Avg win / loss | Avg days |
 |---|---|---|---|---|---|
-| 6330_BO | 233 | 43% | +3.70% | +16.7% / -6.1% | 23 |
-| 63_30_daily | 744 | 46% | +5.17% | +19.3% / -6.7% | 24 |
-| Bullish_Scanner | 667 | 44% | +7.02% | +25.0% / -6.9% | 23 |
-| Dip_Watch | 733 | 43% | +7.21% | +26.4% / -7.3% | 21 |
-| All | 2377 | 44% | +6.17% | +22.8% / -6.9% | 23 |
+| 6330 | 1 | 0% | -3.91% | – / -3.9% | 4 |
+| 63_30_daily | 2 | 0% | -6.44% | – / -6.4% | 2 |
+| Bullish_Scanner | 1 | 0% | -10.25% | – / -10.2% | 2 |
+| All | 4 | 0% | -6.76% | – / -6.8% | 3 |
 
 | | Alerts portfolio | Nifty 500 |
 |---|---|---|
-| ₹10L became | ₹147.5L | ₹25.1L |
-| Yearly growth (CAGR) | 42.7% | 12.9% |
-| Worst fall from a peak | -11.7% | -38.3% |
-| Trades taken / skipped (no free slot) | 878 / 1495 | |
-| Win rate of trades taken | 46% | |
+| ₹10L became | ₹9.8L | ₹10.0L |
+| Yearly growth (CAGR) | -89.0% | -32.7% |
+| Worst fall from a peak | -1.8% | -0.8% |
+| Trades taken / skipped (no free slot) | 4 / 0 | |
+| Win rate of trades taken | 0% | |
 
 | Year | Alerts portfolio | Nifty 500 |
 |---|---|---|
-| 2019 | +6.4% | +3.1% |
-| 2020 | +21.9% | +16.7% |
-| 2021 | +135.4% | +30.2% |
-| 2022 | +48.9% | +3.0% |
-| 2023 | +64.9% | +25.8% |
-| 2024 | +70.5% | +15.2% |
-| 2025 | +15.2% | +6.7% |
-| 2026 | +0.2% | +0.5% |
+| 2026 | -1.8% | -0.3% |
 
 Open positions are counted at cost until sold. The current year is year-to-date.
 
@@ -458,14 +456,15 @@ Buy when the price trades above the signal day's high within 2 sessions. After a
 
 | Group | Trades | Win rate | Avg | Avg win / loss | Average / stop / time | Avg days | ₹ on ₹1L a trade |
 |---|---|---|---|---|---|---|---|
+| 6330 | 1 | 0% | -3.91% | +nan% / -3.9% | 100% / 0% / 0% | 4 | -3,910 |
 | 6330_BO | 233 | 43% | +3.70% | +16.7% / -6.1% | 67% / 15% / 0% | 23 | 862,120 |
-| 63_30_daily | 746 | 46% | +5.15% | +19.3% / -6.7% | 68% / 15% / 0% | 24 | 3,838,680 |
-| Bullish_Scanner | 669 | 43% | +6.98% | +25.0% / -6.9% | 77% / 12% / 0% | 23 | 4,671,450 |
-| Dip_Watch | 734 | 43% | +7.18% | +26.4% / -7.3% | 73% / 19% / 0% | 21 | 5,272,870 |
-| Largecap | 752 | 42% | +3.83% | +17.5% / -5.9% | 77% / 9% / 0% | 22 | 2,882,600 |
-| Midcap | 648 | 48% | +6.91% | +21.7% / -7.0% | 71% / 15% / 0% | 24 | 4,476,420 |
-| Smallcap | 970 | 43% | +7.56% | +27.8% / -7.6% | 69% / 21% / 0% | 22 | 7,332,320 |
-| **All** | 2382 | 44% | +6.15% | +22.8% / -6.9% | 72% / 15% / 0% | 23 | 14,645,120 |
+| 63_30_daily | 750 | 45% | +5.09% | +19.3% / -6.7% | 69% / 15% / 0% | 24 | 3,819,420 |
+| Bullish_Scanner | 673 | 44% | +6.99% | +24.8% / -6.9% | 77% / 12% / 0% | 23 | 4,703,730 |
+| Dip_Watch | 735 | 43% | +7.17% | +26.4% / -7.3% | 73% / 19% / 0% | 21 | 5,270,020 |
+| Largecap | 754 | 42% | +3.83% | +17.4% / -5.9% | 77% / 9% / 0% | 22 | 2,885,860 |
+| Midcap | 649 | 48% | +6.89% | +21.7% / -7.0% | 71% / 15% / 0% | 24 | 4,471,620 |
+| Smallcap | 974 | 43% | +7.52% | +27.7% / -7.6% | 70% / 21% / 0% | 22 | 7,324,150 |
+| **All** | 2392 | 44% | +6.13% | +22.7% / -6.9% | 72% / 15% / 0% | 23 | 14,651,380 |
 
 ## Reading this
 
