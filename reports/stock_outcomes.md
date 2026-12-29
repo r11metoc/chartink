@@ -1,6 +1,6 @@
 # If I had bought every scanner stock
 
-Generated 2026-12-29 18:06 UTC by `scripts/stock_outcomes.py` from `data/backtest/*.csv` plus the bot's live triggers.
+Generated 2026-12-29 18:17 UTC by `scripts/stock_outcomes.py` from `data/backtest/*.csv` plus the bot's live triggers.
 
 **Rule:** buy when price crosses the signal candle's high within 3 sessions (5 for `Wkly_upswing`), filled at the trigger or at the open on a gap-up; then hold. No stop, no target, no costs. **Short** = 2 weeks / 1 month, **Medium** = 3 / 6 months, **Long** = 1 / 2 years. **Beat Nifty 500** = share of buys that did better than the index over the same days. Recent buys only count for horizons that have fully passed.
 
@@ -14,7 +14,7 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | 6330_BO | 298 | 246 | +3.1% | +12.2% | +16.6% | +42.3% | +7.0% |
 | 63_30_daily | 1032 | 825 | +4.9% | +16.9% | +29.9% | +66.6% | +18.7% |
 | Bullish_Scanner | 837 | 724 | +5.9% | +29.1% | +50.5% | +70.2% | +29.7% |
-| Dip_Watch | 863 | 763 | +6.4% | +37.0% | +60.3% | +70.4% | +44.1% |
+| Dip_Watch | 863 | 765 | +6.5% | +37.0% | +60.3% | +70.4% | +44.1% |
 | U_Reclaim | 11 | 4 | – | – | – | – | – |
 
 ## 6330
@@ -325,14 +325,14 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 
 ## Dip_Watch
 
-863 signals (16 May 2019 to 15 Dec 2026): 763 bought, 95 never crossed the trigger, 5 without Yahoo prices, 0 still pending.
+863 signals (16 May 2019 to 15 Dec 2026): 765 bought, 95 never crossed the trigger, 3 without Yahoo prices, 0 still pending.
 
 | Term | Horizon | Trades | Up | Avg | Median | Avg best / worst | Nifty 500 avg | Beat Nifty 500 | Avg vs Nifty 500 |
 |---|---|---|---|---|---|---|---|---|---|
-| Short | 2 weeks | 762 | 56% | +3.4% | +2.5% | +9.0% / -5.1% | +0.7% | 54% | +2.7% |
-| Short | 1 month | 757 | 57% | +6.4% | +3.3% | +15.2% / -7.2% | +1.8% | 53% | +4.6% |
-| Medium | 3 months | 736 | 64% | +19.3% | +9.8% | +35.6% / -11.8% | +5.7% | 54% | +13.6% |
-| Medium | 6 months | 682 | 69% | +37.0% | +23.6% | +63.4% / -15.0% | +10.7% | 64% | +26.2% |
+| Short | 2 weeks | 764 | 56% | +3.4% | +2.5% | +9.0% / -5.2% | +0.7% | 54% | +2.7% |
+| Short | 1 month | 759 | 57% | +6.5% | +3.5% | +15.2% / -7.3% | +1.8% | 53% | +4.7% |
+| Medium | 3 months | 738 | 64% | +19.4% | +9.8% | +35.8% / -11.8% | +5.7% | 54% | +13.7% |
+| Medium | 6 months | 683 | 69% | +37.0% | +23.6% | +63.6% / -14.9% | +10.7% | 64% | +26.3% |
 | Long | 1 year | 676 | 66% | +60.3% | +31.4% | +110.1% / -19.2% | +16.2% | 58% | +44.1% |
 | Long | 2 years | 649 | 66% | +70.4% | +32.9% | +153.3% / -24.4% | +25.2% | 54% | +45.2% |
 
@@ -343,7 +343,7 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | Unknown | 0 / – / – / – | 0 / – / – / – | 0 / – / – / – |
 | Largecap | 163 / 58% / +7.4% / +4.8% | 151 / 73% / +37.9% / +25.9% | 151 / 73% / +80.9% / +62.0% |
 | Midcap | 217 / 56% / +4.9% / +2.8% | 191 / 73% / +39.7% / +28.2% | 188 / 70% / +62.6% / +44.7% |
-| Smallcap | 377 / 58% / +6.9% / +5.6% | 340 / 65% / +35.0% / +25.3% | 337 / 61% / +49.8% / +35.7% |
+| Smallcap | 379 / 58% / +7.1% / +5.7% | 341 / 65% / +35.2% / +25.4% | 337 / 61% / +49.8% / +35.7% |
 
 ### By year bought
 
@@ -356,14 +356,14 @@ Per-trade data: `data/model/stock_outcomes.csv`; per-stock: `data/model/stock_su
 | 2023 | 129 / 74% / +11.0% / +7.9% | 129 / 84% / +52.4% / +33.4% | 129 / 84% / +101.7% / +70.1% |
 | 2024 | 178 / 57% / +6.2% / +5.1% | 178 / 49% / +14.3% / +8.7% | 178 / 43% / +15.1% / +10.5% |
 | 2025 | 26 / 42% / +0.5% / +0.3% | 26 / 46% / +3.5% / +2.7% | 25 / 44% / +35.6% / +34.5% |
-| 2026 | 80 / 41% / +2.1% / +3.0% | 5 / – / – / – | 0 / – / – / – |
+| 2026 | 82 / 43% / +2.8% / +3.6% | 6 / – / – / – | 0 / – / – / – |
 
 ### By sector (20+ buys)
 
 | Sector | 1 month: n / up / avg / vs index | 6 months: n / up / avg / vs index | 1 year: n / up / avg / vs index |
 |---|---|---|---|
 | Auto | 34 / 59% / +8.7% / +6.4% | 31 / 71% / +48.8% / +35.2% | 31 / 71% / +51.6% / +33.0% |
-| Chemicals | 32 / 62% / +8.1% / +6.4% | 28 / 82% / +30.8% / +19.5% | 28 / 89% / +51.9% / +34.8% |
+| Chemicals | 34 / 65% / +9.4% / +7.8% | 29 / 83% / +32.8% / +21.7% | 28 / 89% / +51.9% / +34.8% |
 | Consumer Discretionary | 54 / 50% / +2.9% / +2.1% | 49 / 65% / +25.7% / +16.2% | 48 / 56% / +41.7% / +28.1% |
 | Energy | 23 / 39% / +1.4% / -0.9% | 20 / 85% / +44.3% / +32.0% | 20 / 75% / +79.3% / +60.9% |
 | FMCG | 25 / 48% / +0.2% / -0.7% | 24 / 58% / +21.5% / +11.3% | 24 / 67% / +55.7% / +34.1% |
@@ -480,12 +480,12 @@ Buy when the price trades above the signal day's high within 2 sessions. After a
 | 6330_BO | 233 | 43% | +3.70% | +16.7% / -6.1% | 67% / 15% / 0% | 23 | 862,120 |
 | 63_30_daily | 762 | 45% | +4.95% | +19.1% / -6.7% | 69% / 15% / 0% | 24 | 3,773,170 |
 | Bullish_Scanner | 685 | 44% | +6.91% | +24.8% / -6.9% | 77% / 12% / 0% | 24 | 4,730,000 |
-| Dip_Watch | 742 | 43% | +7.18% | +26.6% / -7.3% | 74% / 18% / 0% | 21 | 5,328,580 |
+| Dip_Watch | 744 | 43% | +7.31% | +26.9% / -7.3% | 74% / 19% / 0% | 21 | 5,441,500 |
 | U_Reclaim | 3 | 0% | -9.97% | +nan% / -10.0% | 33% / 67% / 0% | 5 | -29,900 |
 | Largecap | 763 | 42% | +3.81% | +17.2% / -5.9% | 77% / 9% / 0% | 22 | 2,909,790 |
 | Midcap | 659 | 48% | +6.79% | +21.7% / -7.0% | 71% / 15% / 0% | 25 | 4,474,980 |
-| Smallcap | 982 | 42% | +7.46% | +28.0% / -7.6% | 69% / 21% / 0% | 22 | 7,323,300 |
-| **All** | 2430 | 44% | +6.02% | +22.7% / -6.9% | 72% / 15% / 0% | 23 | 14,626,730 |
+| Smallcap | 984 | 42% | +7.56% | +28.3% / -7.6% | 69% / 21% / 0% | 22 | 7,436,220 |
+| **All** | 2432 | 44% | +6.06% | +22.8% / -6.9% | 72% / 15% / 0% | 23 | 14,739,650 |
 
 ## Reading this
 
