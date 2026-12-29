@@ -22,6 +22,7 @@ the figures (Screener allows personal viewing only).
 from __future__ import annotations
 
 import statistics
+from datetime import date
 
 WEIGHTS = {"profit": 20, "sales": 15, "cash": 15, "valuation": 15, "debt": 10, "stock": 10, "margin": 10, "promoter": 5}
 LABELS = {"sales": "Sales growing", "profit": "Profit growing", "margin": "Margin improving",
@@ -35,6 +36,7 @@ FAIR, STRETCH = 1.25, 2.0      # P/E as a multiple of its own median
 STUDY_MIN = 75                 # score needed for "Study further"
 MIN_COVERAGE = 0.7             # share of the applicable weight that must have data
 MIN_PE_YEARS = 3
+MAX_QUARTER_MONTHS = 8         # older than this = the page is out of date
 OTHER_INCOME_MAX = 0.3         # of the quarter's profit before tax
 VERDICTS = ["Study further", "Wait", "Stretched", "Avoid", "Not enough data"]  # ranking order
 MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
@@ -55,6 +57,15 @@ def _key(head: str) -> tuple[int, int]:
 def _periods(rows: dict, name: str) -> list[str]:
     """Period names ('Sep 2026') that have a figure, oldest first."""
     return sorted((h for h, v in (rows.get(name) or {}).items() if v is not None and h[:3] in MONTHS), key=_key)
+
+
+def is_current(q: dict, today: date) -> bool:
+    """Whether the latest quarter is recent enough to judge the business on."""
+    heads = _periods(q, "sales")
+    if not heads:
+        return False
+    y, m = _key(heads[-1])
+    return (today.year - y) * 12 + today.month - m <= MAX_QUARTER_MONTHS
 
 
 def _yoy(q: dict, name: str) -> list[tuple[float, float] | None]:
@@ -92,7 +103,8 @@ def _both(pairs, need_profit: bool = False) -> str | None:
         return "fail"
     if need_profit and a[0] <= 0:
         return "part"  # a smaller loss
-    return "pass" if b is not None and b[0] > b[1] else "part"
+    # A smaller loss the quarter before doesn't make this the second good quarter.
+    return "pass" if b is not None and b[0] > b[1] and (not need_profit or b[0] > 0) else "part"
 
 
 def _checks(s: dict, pe: float | None, median: float | None) -> dict:
@@ -199,7 +211,7 @@ def rank(rows: list[dict]) -> list[dict]:
     return rows
 
 
-def view(conn, symbols, rs: dict | None = None) -> dict:
+def view(conn, symbols, rs: dict | None = None, today: date | None = None) -> dict:
     """Ranked matrix of the scanner stocks for the public app: no figures."""
     import db
     import screener_company
@@ -210,6 +222,8 @@ def view(conn, symbols, rs: dict | None = None) -> dict:
         since = (e.get("fetched_at") or "9999")[:10]
         bars = db.daily_prices_since(conn, sym, since)
         pe = pe_now(d.get("Price to Earning") or None, d.get("Current Price") or None, bars[-1][4] if bars else None)
+        if s and not is_current(s.get("q") or {}, today or date.today()):
+            s = None  # never rate a stock on old quarters
         rows.append({"symbol": sym, "rs": (rs or {}).get(sym), "asof": screener_company.fetched_at(sym),
                      **evaluate(s, pe, med)})
     rank(rows)

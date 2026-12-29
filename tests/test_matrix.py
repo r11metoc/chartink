@@ -1,6 +1,6 @@
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -53,6 +53,12 @@ def test_early_stages():
 def test_smaller_loss_is_not_growth():
     r = matrix.evaluate(stock(profit=(-10, -10, -10, -10, -5, -4), loss=True))
     assert r["checks"]["profit"] == "part" and r["checks"]["valuation"] == "fail" and r["verdict"] == "Wait"
+
+
+def test_first_profit_after_losses_is_one_good_quarter():
+    r = matrix.evaluate(stock(profit=(-20, -20, -20, -20, -5, 4)), pe=None, median=None)
+    assert r["checks"]["profit"] == "part" and r["stage"] == "First better quarter" and r["verdict"] == "Wait"
+    assert "only one better quarter so far" in r["flags"]
 
 
 def test_quarters_match_the_same_quarter_a_year_ago():
@@ -136,8 +142,42 @@ def test_public_view_has_no_figures(tmp_path, monkeypatch):
                                             "data": {"Price to Earning": 23.4567, "Current Price": 777}}})
     conn = sqlite3.connect(":memory:")
     conn.execute("CREATE TABLE daily_prices (symbol, date, open, high, low, close, volume)")
-    v = matrix.view(conn, ["GOOD", "NEW"], {"GOOD": 80})
+    v = matrix.view(conn, ["GOOD", "NEW"], {"GOOD": 80}, today=date(2026, 12, 29))
     assert [r["symbol"] for r in v["rows"]] == ["GOOD", "NEW"] and v["ranked"] == 1
     assert set(v["rows"][0]) == {"symbol", "rs", "asof", "verdict", "stage", "score", "alerts", "flags", "lender",
                                  "quarter", "checks", "rank"}
     assert "23.4" not in json.dumps(v) and "777" not in json.dumps(v)
+    old = matrix.view(conn, ["GOOD"], today=date(2028, 1, 1))["rows"][0]
+    assert old["verdict"] == "Not enough data"  # never rated on old quarters
+
+
+def _page(_, year=None, no_cash=False):
+    p = PAGE
+    if year:
+        for y in (2026, 2025, 2024):
+            p = p.replace(f" {y} ", f" {y - year} ")
+    return p.replace("Cash from Operating Activity", "x") if no_cash else p
+
+
+def test_standalone_page_replaces_an_outdated_or_incomplete_one(monkeypatch):
+    monkeypatch.setattr(sc, "_current", lambda s, today=None: matrix.is_current(s["q"], date(2026, 12, 29)))
+
+    class Resp:
+        def __init__(self, text, code=200):
+            self.text, self.status_code = text, code
+
+        def raise_for_status(self):
+            pass
+
+    def fetch(cons, alone):
+        urls = []
+        row = sc.fetch("X", get=lambda u: urls.append(u) or (cons if "consolidated" in u else alone), sleep=lambda s: None)
+        return row, len(urls)
+    good = Resp(PAGE)
+    for bad in (_page(None, year=4), _page(None, no_cash=True)):
+        row, n = fetch(Resp(bad), good)
+        assert n == 2 and "Sep 2026" in row["_series"]["q"]["sales"] and row["_series"]["y"]["cfo"] and row["_series"]["both"]
+    assert fetch(good, good)[1] == 1  # a complete consolidated page is enough
+    row, n = fetch(Resp(_page(None, year=4)), Resp("", 404))
+    assert n == 2 and row is not None  # keeps what there is, and isn't re-read every scan
+    assert fetch(Resp("", 404), good) == (None, 1)

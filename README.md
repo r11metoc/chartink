@@ -131,7 +131,8 @@ Tap a stock for its matrix; **More → Ranking** orders every scanner stock.
   *Stretched* (P/E ≥ 2× its median of the last five year-ends), else *Study
   further* (score ≥ 75, sales and profit both up two quarters), else *Wait*.
 - **Rank**: verdict, then score, then RS rating.
-- **Data**: the stock's Screener page (re-read monthly, and two days after
+- **Data**: the stock's Screener page (consolidated; standalone when that is
+  out of date or has no cash flows; re-read monthly, and two days after
   results for watched stocks) and Yahoo year-end prices for the median P/E. Figures stay in
   the private cache; the app shows only pass/fail, stage, score and rank.
 - **Not backtested**: the limits come from studying one company (Sheetal Cool,

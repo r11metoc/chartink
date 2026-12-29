@@ -264,26 +264,42 @@ def fetched_at(symbol: str) -> str | None:
     return e["fetched_at"][:10] if e else None
 
 
+def _current(s: dict | None, today=None) -> bool:
+    """Whether a page has recent quarters (some consolidated pages stopped years ago)."""
+    import matrix
+    return matrix.is_current((s or {}).get("q") or {}, today or datetime.now(timezone.utc).date())
+
+
+def _complete(s: dict | None) -> bool:
+    return _current(s) and bool(((s or {}).get("y") or {}).get("cfo"))
+
+
 def fetch(symbol: str, get=None, sleep=time.sleep) -> dict | None:
-    """Row for one stock: consolidated page, else standalone. None if not found."""
+    """Row for one stock: the consolidated page, unless it is out of date or has
+    no cash flows and the standalone page is better. None if not found."""
     if get is None:
         import requests
         get = lambda url: requests.get(url, headers={"User-Agent": UA}, timeout=30)  # noqa: E731
-    best = None
+    best, best_key = None, None
     for k, path in enumerate(("consolidated/", "")):
         if k:
             sleep(DELAY_S)
         r = get(f"https://www.screener.in/company/{symbol}/{path}")
         if r.status_code == 404:
-            return None
+            break
         r.raise_for_status()
         row = parse(r.text)
         row["_events"] = parse_events(r.text)
-        row["_series"] = parse_series(r.text)
-        if row["Profit after tax"] != "":
-            return row
-        if row["Market Capitalization"] != "" and best is None:
-            best = row
+        s = row["_series"] = parse_series(r.text)
+        if row["Profit after tax"] == "" and row["Market Capitalization"] == "":
+            continue
+        key = (row["Profit after tax"] != "", _current(s), bool(s["y"].get("cfo")))
+        if best is None or key > best_key:  # a tie keeps the consolidated page
+            best, best_key = row, key
+        if all(key):
+            break
+    if best:
+        best["_series"]["both"] = k == 1  # the standalone page was tried too
     return best
 
 
@@ -346,9 +362,10 @@ def refresh(symbols: list[str], days: int = REFRESH_DAYS, get=None, sleep=time.s
     for sym in sorted(set(symbols)):
         e = data.get(sym)
         if not _stale(e, now, days):
-            if "series" in e or upgrades >= MAX_UPGRADES:
+            s = e.get("series")
+            if (s and (s.get("both") or _complete(s))) or upgrades >= MAX_UPGRADES:
                 continue
-            upgrades += 1  # cached before the matrix existed: re-read a few per run
+            upgrades += 1  # no matrix figures yet, or from an outdated page: re-read a few per run
         try:
             row = fetch(sym, get, sleep)
             fails = 0
