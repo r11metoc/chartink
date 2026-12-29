@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "screener_cache.json"
 REFRESH_DAYS = 30
 DELAY_S = 3
+MAX_UPGRADES = 20  # older cache entries re-read per run, so a scan stays inside its time limit
 MAX_FAILS = 5  # stop for this run after this many failed pages in a row (blocked or down)
 UA = "Mozilla/5.0 (compatible; personal-scanner-bot)"
 
@@ -139,6 +140,36 @@ def parse(page: str) -> dict:
     return {k: ("" if v is None else v) for k, v in out.items()}
 
 
+def parse_series(page: str) -> dict:
+    """The quarters and years matrix.py compares, keyed by period ('Sep 2026')."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(page, "html.parser")
+
+    def rows(section: str, names: dict[str, tuple]) -> dict:
+        heads, table = _table(soup, section)
+        out = {}
+        for key, labels in names.items():
+            vals = next((table[x] for x in labels if x in table), [])
+            got = {h: v for h, v in zip(heads, vals) if v is not None and re.fullmatch(r"[A-Z][a-z]{2} \d{4}", h)}
+            if got:
+                out[key] = got
+        return out
+
+    _, qt = _table(soup, "quarters")
+    q = rows("quarters", {"sales": ("Sales", "Revenue"), "profit": ("Net Profit",),
+                          "op": ("Operating Profit", "Financing Profit"), "other": ("Other Income",),
+                          "pbt": ("Profit before tax",)})
+    y = {**rows("profit-loss", {"profit": ("Net Profit", "Profit after tax"), "eps": ("EPS in Rs",)}),
+         **rows("cash-flow", {"cfo": ("Cash from Operating Activity",)}),
+         **rows("ratios", {"inventory_days": ("Inventory Days",)})}
+    ttm = list((q.get("profit") or {}).values())[-4:]
+    row = parse(page)
+    return {"q": q, "y": y, "sh": rows("shareholding", {"promoter": ("Promoters",)}),
+            "de": row["Debt to equity"] if row["Debt to equity"] != "" else None,
+            "lender": "Financing Profit" in qt or "Financing Margin %" in qt,
+            "loss": len(ttm) == 4 and sum(ttm) <= 0}
+
+
 EVENTS_V = 2  # bump when parse_events changes, so cached dates are re-read
 _MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(20\d\d)\b", re.I)
@@ -221,6 +252,12 @@ def cached(symbol: str) -> dict | None:
     return dict(e["data"], **{"NSE Code": symbol}) if e else None
 
 
+def entry(symbol: str) -> dict | None:
+    """Everything cached for a stock (private: never publish the figures)."""
+    cached(symbol)
+    return (_mem or {}).get(symbol)
+
+
 def fetched_at(symbol: str) -> str | None:
     cached(symbol)
     e = (_mem or {}).get(symbol)
@@ -242,6 +279,7 @@ def fetch(symbol: str, get=None, sleep=time.sleep) -> dict | None:
         r.raise_for_status()
         row = parse(r.text)
         row["_events"] = parse_events(r.text)
+        row["_series"] = parse_series(r.text)
         if row["Profit after tax"] != "":
             return row
         if row["Market Capitalization"] != "" and best is None:
@@ -249,15 +287,68 @@ def fetch(symbol: str, get=None, sleep=time.sleep) -> dict | None:
     return best
 
 
+def _stale(e: dict | None, now: datetime, days: int) -> bool:
+    if not e or "Company ID" not in e["data"]:
+        return True
+    at = datetime.fromisoformat(e["fetched_at"])
+    if (now - at).days >= days:
+        return True
+    # New results: re-read two days after the board meeting instead of waiting out the month.
+    seen, by = at.date().isoformat(), (now - timedelta(days=2)).date().isoformat()
+    return any(x["what"] == "results" and seen <= x["date"] <= by and (now - at).days >= 2 for x in e.get("events") or [])
+
+
+def add_pe_history(symbols: list[str], fetch_daily=None) -> int:
+    """Median P/E of the last five year-ends (matrix.py) for stocks whose yearly
+    EPS is new: the page has no old prices, so those come from Yahoo."""
+    global _mem
+    import matrix
+    data = _load()
+    todo = {}
+    for sym in sorted(set(symbols)):
+        e = data.get(sym) or {}
+        eps = ((e.get("series") or {}).get("y") or {}).get("eps")
+        if eps and (e.get("pe_hist") or {}).get("eps") != eps:
+            todo[sym] = eps
+    if not todo:
+        return 0
+    if fetch_daily is None:
+        from market_data import fetch_daily
+    today = datetime.now(timezone.utc).date()
+    bars = fetch_daily(list(todo), (today - timedelta(days=int(5.5 * 365))).isoformat())
+    n = 0
+    for sym, eps in todo.items():
+        df = bars.get(sym)
+        if df is None or df.empty:
+            continue
+        price = data[sym]["data"].get("Current Price") or None
+        seen = df["Close"][df.index <= data[sym]["fetched_at"][:10]]
+        if not price or seen.empty or not 0.8 <= seen.iloc[-1] / price <= 1.25:
+            continue  # one side is adjusted for a split or bonus and the other isn't yet: try again next run
+        closes = {}
+        for h in eps:
+            m = df["Close"][(df.index.year == int(h[-4:])) & (df.index.month == matrix.MONTHS[h[:3]])]
+            if len(m):
+                closes[h] = float(m.iloc[-1])
+        median, years = matrix.pe_median(eps, closes)
+        data[sym]["pe_hist"] = {"median": median, "years": years, "eps": eps}
+        n += 1
+    CACHE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    _mem = data
+    return n
+
+
 def refresh(symbols: list[str], days: int = REFRESH_DAYS, get=None, sleep=time.sleep) -> int:
     global _mem
     data = _load()
     now = datetime.now(timezone.utc)
-    done = fails = 0
+    done = fails = upgrades = 0
     for sym in sorted(set(symbols)):
         e = data.get(sym)
-        if e and (now - datetime.fromisoformat(e["fetched_at"])).days < days and "Company ID" in e["data"]:
-            continue
+        if not _stale(e, now, days):
+            if "series" in e or upgrades >= MAX_UPGRADES:
+                continue
+            upgrades += 1  # cached before the matrix existed: re-read a few per run
         try:
             row = fetch(sym, get, sleep)
             fails = 0
@@ -269,8 +360,10 @@ def refresh(symbols: list[str], days: int = REFRESH_DAYS, get=None, sleep=time.s
                 break
             continue
         if row:
-            ev = row.pop("_events", [])
-            data[sym] = {"fetched_at": now.isoformat(), "data": row, "events": ev, "events_at": now.isoformat()}
+            ev, series = row.pop("_events", []), row.pop("_series", {})
+            data[sym] = {"fetched_at": now.isoformat(), "data": row, "series": series,
+                         "events": ev, "events_at": now.isoformat(),
+                         **({"pe_hist": e["pe_hist"]} if e and "pe_hist" in e else {})}
             done += 1
         sleep(DELAY_S)
     CACHE.parent.mkdir(parents=True, exist_ok=True)

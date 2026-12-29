@@ -17,6 +17,10 @@ def main() -> int:
         import screener_company
         m = screener_company.refresh(sorted(symbols))
         print(f"Screener pages: {m} updated, {sum(screener_company.cached(s) is not None for s in symbols)}/{len(symbols)} cached")
+        try:
+            print(f"P/E history: {screener_company.add_pe_history(sorted(symbols))} updated")
+        except Exception as e:  # the matrix then leaves the valuation check out
+            print(f"P/E history failed ({e.__class__.__name__})")
         import market
         watch = market.watch_symbols(conn)
         print(f"Screener announcements: {screener_company.refresh_events(watch)} of {len(watch)} watched stocks re-read")

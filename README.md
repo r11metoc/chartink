@@ -93,6 +93,7 @@ now** (every stock in the latest scan and what the rule did with it).
   VIX, breadth, sectors gaining or losing picks (context only), results coming
   for holdings and buy-stops, and the **Data check** (scan freshness, prices,
   every paper trade against the daily prices, fundamentals coverage).
+- **Ranking**: scanner stocks ordered by the investment matrix (below).
 - Sectors, Backtest, **ML** (the slot ranker's status and test), Fundamentals,
   Upload, How it works.
 
@@ -115,6 +116,26 @@ now** (every stock in the latest scan and what the rule did with it).
 - **Results dates** (`scripts/market.py`): board-meeting dates from each
   stock's Screener announcements, read daily for held, buy-stop and scanner
   stocks (BSE's calendar is blocked from GitHub; Yahoo is used for large caps).
+
+## Investment matrix (`scripts/matrix.py`, information only)
+
+Tap a stock for its matrix; **More → Ranking** orders every scanner stock.
+
+- **Eight checks** (weight): profit growing (20), sales growing (15), cash backs
+  profit (15), price vs its own median P/E (15), debt (10), inventory days (10),
+  operating margin (10), promoter holding (5). Pass = full weight, part = half.
+  Quarters are compared with the same quarter a year earlier. Checks without
+  data are left out of the score; under 70% covered = "Not enough data". For
+  lenders, cash, debt, inventory and margin don't apply.
+- **Verdict**: *Avoid* (profit down on the year two quarters running), else
+  *Stretched* (P/E ≥ 2× its median of the last five year-ends), else *Study
+  further* (score ≥ 75, sales and profit both up two quarters), else *Wait*.
+- **Rank**: verdict, then score, then RS rating.
+- **Data**: the stock's Screener page (re-read monthly, and two days after
+  results for watched stocks) and Yahoo year-end prices for the median P/E. Figures stay in
+  the private cache; the app shows only pass/fail, stage, score and rank.
+- **Not backtested**: the limits come from studying one company (Sheetal Cool,
+  2022-26), and there are no point-in-time fundamentals to test them on.
 
 ## Telegram
 

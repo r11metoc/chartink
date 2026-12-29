@@ -158,6 +158,8 @@
   .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
   .legend i.dash { height: 0; border-top: 2px dashed; background: none; }
   .legend i.dot2 { width: 8px; height: 8px; border-radius: 50%; }
+  .mx td { vertical-align: top; }
+  .mx .n { white-space: nowrap; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 16px 4px; }
   .links a { flex: 1; text-align: center; min-width: 90px; padding: 10px 8px; border-radius: 10px; background: var(--chip); color: var(--accent); font-weight: 650; text-decoration: none; font-size: 14px; }
   .linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 650; padding: 6px 0 2px; cursor: pointer; }
@@ -183,7 +185,7 @@
 <footer>Paper trades from your Chartink scanners. Not advice.</footer>
 
 <script>
-const state = { tab: "today", more: "breakouts", fv: "Shortlist", scanner: "All", status: "All", data: null };
+const state = { tab: "today", more: "breakouts", fv: "Shortlist", mv: "All", scanner: "All", status: "All", data: null };
 try { Object.assign(state, JSON.parse(localStorage.getItem("view") || "{}")); } catch { /* defaults */ }
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -687,7 +689,9 @@ function renderRule(d) {
     Banks are checked on ROE; OPM, debt/equity and debtor days don't apply to them.<br><br>
     Figures come from each stock's Screener page (monthly), Yahoo if that fails. Pledge isn't on Screener's public pages.
     This page shows which conditions fail; Telegram shows the numbers. It never changes a buy or sell.<br><br>
-    <b>Fundamentals</b> (More) ranks every stock in your latest uploaded Screener export.`)
+    <b>Fundamentals</b> (More) ranks every stock in your latest uploaded Screener export.<br><br>
+    <b>Investment matrix</b> (tap a stock) and <b>Ranking</b> (More): eight checks on whether the business is improving and whether
+    the price already shows it. Not backtested; it never changes a buy or sell.`)
   + sec("Market and results", `
     <b>Market</b> (More → Market): Nifty 50 and Nifty 500 against their 50- and 200-day averages, India VIX,
     how many tracked stocks are above their 50-day average, and the sectors gaining or losing picks.
@@ -884,18 +888,70 @@ function renderFundScan(d) {
     ${rows || `<div class="empty">None in this group.</div>`}</section>`;
 }
 
+// ---------------------------------------------------------------- investment matrix (scripts/matrix.py)
+const MX_PILL = { "Study further": "BUY", Wait: "WAIT", Stretched: "HOLD", Avoid: "SELL", "Not enough data": "WAIT" };
+const MX_MARK = { pass: ["✓ Pass", "up"], part: ["½ Part", ""], fail: ["✗ Fail", "down"], na: ["n/a", "meta"], none: ["No data", "meta"] };
+const MX_RULE = {
+  cash: "Last year's operating cash flow is at least the net profit (part: at least half)",
+  debt: "Debt to equity up to 0.5 (part: up to 1)",
+  stock: "Inventory days no higher than a year before (part: up to 10% higher)",
+  sales: "Last two quarters each above the same quarter a year ago (part: only the latest)",
+  margin: "Operating margin above a year ago in both quarters (part: only the latest)",
+  profit: "Last two quarters each above the same quarter a year ago (part: only the latest)",
+  valuation: "P/E up to 1.25× its own median of the last five year-ends (fail: 2× or more, or a loss)",
+  promoter: "Promoter holding not lower than a year ago (part: down by up to 1 point)" };
+const MX_ALERT = { exit: "Exit alert: profit below a year ago for two quarters running", stretch: "Stretch alert: P/E at least twice its own median" };
+const mxPill = (r) => `<span class="pill ${MX_PILL[r.verdict]}">${esc(r.verdict)}</span>`;
+const mxRow = (d, sym) => ((d.matrix && d.matrix.rows) || []).find((r) => r.symbol === sym);
+function signalText(d, sym) {
+  const b = bookOf(d, sym), x = b.h || b.buy || b.sold[0] || {};
+  const on = [...new Set((d.breakouts || []).filter((s) => s.symbol === sym).map((s) => SHORT[s.scanner] || s.scanner))];
+  const rs = (d.rs || {})[sym];
+  return [on.length ? on.map(esc).join(", ") : "no signal in the last 90 days", x.ml != null ? `ML ${x.ml}` : "", rs != null ? `RS ${rs}` : ""].filter(Boolean).join(" · ");
+}
+function matrixCard(d, sym) {
+  const M = d.matrix, r = mxRow(d, sym);
+  if (!r) return M ? `<section class="card"><h2>Investment matrix</h2><div class="note">Only stocks with a live signal from your scanners are rated.</div></section>` : "";
+  if (r.verdict === "Not enough data") return `<section class="card"><h2>Investment matrix <small>not ranked</small></h2><div class="note">Not enough data yet${r.asof ? "" : ": this stock's Screener page hasn't been read"}. Pages are read a few at a time with each scan.</div></section>`;
+  const rows = M.order.map((k) => { const [txt, c] = MX_MARK[r.checks[k]];
+    return `<tr><td><b>${esc(M.labels[k])}</b><div class="meta">${MX_RULE[k]}</div></td><td class="n">${M.weights[k]}</td><td class="n"><b class="${c}">${txt}</b></td></tr>`; }).join("");
+  return `<section class="card"><h2>Investment matrix <small>rank ${r.rank} of ${M.ranked}</small></h2>
+    ${lv([["Verdict", mxPill(r)], ["Score", `${r.score}/100`], ["Stage", esc(r.stage || "–")]])}
+    ${[...r.alerts.map((a) => MX_ALERT[a]), ...r.flags.map((f) => "Check: " + f)].map((x) => `<div class="note"><b class="down">⚠ ${esc(x)}</b></div>`).join("")}
+    <table class="tight mx"><thead><tr><th>Check</th><th class="n">Weight</th><th class="n">Result</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note" style="padding-top:10px">Signal: ${signalText(d, sym)}<br>${r.quarter ? `Latest quarter ${esc(r.quarter)} · ` : ""}Screener page read ${fmtDate(r.asof)}${r.lender ? " · lender: cash, debt, inventory and margin don't apply" : ""}<br>Information only. The limits aren't backtested, and it never changes a paper trade.</div></section>`;
+}
+function renderRanking(d) {
+  const M = d.matrix;
+  if (!M || !M.rows.length) return `<section class="card"><div class="empty">No ranking in this scan yet.</div></section>`;
+  const names = ["All", ...Object.keys(MX_PILL)], count = (v) => M.rows.filter((r) => v === "All" || r.verdict === v).length;
+  if (!names.includes(state.mv)) state.mv = "All";
+  const chips = `<div class="sub2 filters">${names.map((v) => `<button data-mv="${esc(v)}" class="${state.mv === v ? "on" : ""}">${esc(v)} ${count(v)}</button>`).join("")}</div>`;
+  const rows = M.rows.filter((r) => state.mv === "All" || r.verdict === state.mv).map((r) => `<div class="row hrow" data-sym="${esc(r.symbol)}" style="cursor:pointer"><div>
+      <div class="sym">${r.rank ? r.rank + ". " : ""}${esc(r.symbol)} ${mxPill(r)}</div>
+      <div class="meta">${r.stage ? esc(r.stage) + " · " : ""}${signalText(d, r.symbol)}</div>
+      ${r.flags.length ? `<div class="meta">⚠ ${r.flags.map(esc).join("; ")}</div>` : ""}</div>
+    <div class="num"><b>${r.score ?? "–"}</b><div class="tiny meta">of 100</div></div></div>`).join("");
+  return chips + `<section class="card"><h2>Investment ranking <small>${M.ranked} ranked</small></h2>
+    <details class="about"><summary>How it's ranked ▾</summary><div class="note">Every stock your scanners picked, by verdict, then matrix score, then RS rating. Tap one for its eight checks.<br>
+      <b>Study further</b>: score 75 or more, with sales and profit both up on a year ago for two quarters. <b>Wait</b>: not there yet.
+      <b>Stretched</b>: P/E at least twice its own median. <b>Avoid</b>: profit below a year ago for two quarters running.<br>
+      The limits come from studying one company and aren't backtested. Information only, not advice.</div></details>
+    ${rows || `<div class="empty">None in this group.</div>`}</section>`;
+}
+
 function renderMore(d) {
   const tabs = MORE_TABS;
   if (!tabs[state.more]) state.more = "breakouts";
   const chips = `<div class="sub2 filters">${Object.entries(tabs).map(([k, v]) => `<button data-more="${k}" class="${state.more === k ? "on" : ""}">${v}</button>`).join("")}</div>`;
   const body = { holdings: (x) => renderToday(x, "holdings"), market: (x) => renderToday(x, "market"), rule: renderRule, backtest: (x) => renderPerformance(x.performance) || `<div class="empty">No backtest yet.</div>`,
-                 fund: renderFundScan, upload: renderUpload, breakouts: renderBreakouts, sectors: renderSectors,
+                 rank: renderRanking, fund: renderFundScan, upload: renderUpload, breakouts: renderBreakouts, sectors: renderSectors,
                  journal: renderJournal, ml: renderML }[state.more](d);
   return chips + body;
 }
 
 const MORE_TABS = { breakouts: "Breakouts", holdings: "Holdings", journal: "Journal", market: "Market", sectors: "Sectors",
-                    backtest: "Backtest", ml: "ML", fund: "Fundamentals", upload: "Upload", rule: "How it works" };
+                    backtest: "Backtest", ml: "ML", rank: "Ranking", fund: "Fundamentals", upload: "Upload", rule: "How it works" };
 
 function render() {
   const d = state.data;
@@ -903,7 +959,7 @@ function render() {
   if (!d) return;
   if (!{ today: 1, more: 1 }[state.tab]) state.tab = "today";
   $("#view").innerHTML = { today: renderToday, more: renderMore }[state.tab](d);
-  try { localStorage.setItem("view", JSON.stringify({ tab: state.tab, more: state.more, fv: state.fv })); } catch { /* fine */ }
+  try { localStorage.setItem("view", JSON.stringify({ tab: state.tab, more: state.more, fv: state.fv, mv: state.mv })); } catch { /* fine */ }
   tagRows($("#view"));
   const on = document.querySelector(".sub2 button.on[data-more]");
   if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
@@ -948,6 +1004,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.status) state.status = t.dataset.status;
   else if (t.dataset.more) state.more = t.dataset.more;
   else if (t.dataset.fv) state.fv = t.dataset.fv;
+  else if (t.dataset.mv) state.mv = t.dataset.mv;
   else return;
   render();
 });
@@ -1128,7 +1185,7 @@ function openStock(sym) {
       <a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(nse)}" target="_blank" rel="noopener">TradingView</a>
       <a href="https://www.screener.in/company/${encodeURIComponent(sym)}/" target="_blank" rel="noopener">Screener</a></div>`;
     const chart = stockChart(d, sym, b);
-    return sheetHtml(`${esc(sym)} ${bookPill(b)}`, sub, `${head}${chart ? `<div class="chartbox">${chart}</div>` : ""}${book}${sigCard}${fundCard}${links}`);
+    return sheetHtml(`${esc(sym)} ${bookPill(b)}`, sub, `${head}${chart ? `<div class="chartbox">${chart}</div>` : ""}${book}${matrixCard(d, sym)}${sigCard}${fundCard}${links}`);
   });
 }
 

@@ -8,6 +8,8 @@ Three views:
   sectors    backtest picks per sector, last 7 and 30 days
   dip        the live breakout rule: buy list, holdings, sales (dipzone.py)
   performance  backtest of buying on the alerts (data/model/performance.json)
+  matrix       the scanner stocks ranked on the investment matrix (matrix.py),
+             pass/fail only
   ml           the ML ranker's status and walk-forward test (data/model/ranker.json)
   sector_momentum
              all scanners combined: distinct stocks picked per sector in the
@@ -27,7 +29,9 @@ import db
 import dipzone
 import fundamental_scan
 import health
+import live_signals
 import market
+import matrix
 import screener_screens
 from live_signals import live_hit_date
 from notify import _col, _num, _price
@@ -393,6 +397,8 @@ def main() -> int:
              | {x["symbol"] for r in momentum["rows"] for x in r["stocks"]} | {r["symbol"] for g in scanners for r in g["rows"]})
     watch = sorted({s["symbol"] for s in states if s.get("status") in ("holding", "waiting for breakout", "no prices yet")}
                    | {r["symbol"] for g in scanners for r in g["rows"]})
+    # The stocks update_fundamentals.py keeps figures for: every live signal.
+    picked = {sym for _, _, sym, _ in live_signals._signals(conn, dipzone.START)}
     data = {
         "generated_at": datetime.now(IST).isoformat(timespec="minutes"),
         "last_scan": _ist(last_scan).isoformat(timespec="minutes"),
@@ -416,6 +422,7 @@ def main() -> int:
             {s["symbol"] for s in states if s.get("status") == "holding"}), "Screener screens") or [],
         "performance": _performance(),
         "ml": _ml(),
+        "matrix": _safe(lambda: matrix.view(conn, picked, breadth.rs_map(conn)), "Investment matrix"),
         "fundscan": fundamental_scan.view(),
         "health": health.checks(conn, states, last_scan, scanners),
         "prices": stocks_view(conn, shown, {x["symbol"]: r["sector"] for r in momentum["rows"] for x in r["stocks"]}),
