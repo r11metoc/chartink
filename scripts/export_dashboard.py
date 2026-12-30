@@ -417,6 +417,7 @@ def main() -> int:
         "hilo": _safe(lambda: breadth.view_hilo(conn), "highs/lows"),
         "mbm": _safe(lambda: breadth.view_mbm(conn), "MBM"),
         "rs": _safe(lambda: breadth.rs_map(conn, shown), "RS ratings") or {},
+        "hi52": _safe(lambda: breadth.hi52_map(conn, shown), "52-week high distance") or {},
         "screens": _safe(lambda: screener_screens.view(
             breadth.rs_map(conn), {r["symbol"] for g in scanners for r in g["rows"]},
             {s["symbol"] for s in states if s.get("status") == "holding"}), "Screener screens") or [],

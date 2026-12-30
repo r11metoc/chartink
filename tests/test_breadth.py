@@ -170,3 +170,12 @@ def test_mbm_lines_and_reading():
     assert breadth.read_mbm(up)["label"] == "Rebound starting"
     hot = pd.DataFrame({"t10": [70, 75, 80, 82, 85, 86, 88, 90], "t50": [60] * 8}, index=idx)
     assert breadth.read_mbm(hot)["label"] == "Overheated"
+
+
+def test_hi52_distance():
+    import pandas as pd
+    idx = pd.bdate_range("2025-01-01", periods=260)
+    up = pd.DataFrame({"Open": 100.0, "High": [100.0 + i for i in range(260)], "Low": 99.0, "Close": [100.0 + i for i in range(260)], "Volume": 1e6}, index=idx)
+    dn = up.copy(); dn["Close"] = list(dn["Close"][:-1]) + [250.0]
+    s = breadth.compute_hi52({"UP": up, "DN": dn})
+    assert s["UP"] == 0 and round(s["DN"], 1) == round((250 / 359 - 1) * 100, 1)

@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import db
 
-INDEXES = {"^NSEI": "Nifty 50", "^CRSLDX": "Nifty 500"}
+INDEXES = {"^NSEI": "Nifty 50", "^CRSLDX": "Nifty 500", "^CNXSC": "Nifty Smallcap 100"}
 VIX = "^INDIAVIX"
 CAL_URL = "https://api.bseindia.com/BseIndiaAPI/api/Corpforthresults/w?scripcode=&FromDate=&ToDate="
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -150,7 +150,7 @@ def pulse(conn, sector_momentum: dict | None = None) -> dict:
             continue
         idx.append({"name": name, "close": round(c[-1], 1), "day": round((c[-1] / c[-2] - 1) * 100, 2),
                     "month": round((c[-1] / c[-22] - 1) * 100, 1) if len(c) > 22 else None,
-                    "vs50": _vs(c, 50), "vs200": _vs(c, 200)})
+                    "vs10": _vs(c, 10), "vs20": _vs(c, 20), "vs50": _vs(c, 50), "vs200": _vs(c, 200)})
     v = _closes(conn, VIX, 30)
     vix = {"level": round(v[-1], 1), "day": round(v[-1] - v[-2], 1) if len(v) > 1 else None} if v else None
 
@@ -182,8 +182,23 @@ def pulse(conn, sector_momentum: dict | None = None) -> dict:
         rows = [r for r in sector_momentum["rows"] if r["sector"].lower() != "unclassified"]
         up = [r["sector"] for r in sorted(rows, key=lambda r: r["cur"] - r["prev"], reverse=True) if r["cur"] > r["prev"]][:3]
         down = [r["sector"] for r in sorted(rows, key=lambda r: r["cur"] - r["prev"]) if r["cur"] < r["prev"]][:3]
-    return {"indexes": idx, "vix": vix, "breadth": breadth, "trend": trend, "mood": mood,
+    return {"indexes": idx, "vix": vix, "swing": swing_check(idx), "breadth": breadth, "trend": trend, "mood": mood,
             "sectors_up": up, "sectors_down": down}
+
+
+def swing_check(idx: list[dict]) -> dict | None:
+    """Swing-plan market check (Swing Niveshak 2027 plan): the index above its
+    10- and 20-day averages = strong, above one = weak, neither = very weak.
+    Uses the Smallcap 100 when it has prices, else the Nifty 50. Display only:
+    as a buy gate it cut the backtest from 42.7% to 29.5% a year (Dec 2026)."""
+    pick = next((x for x in idx if x["name"] == "Nifty Smallcap 100" and x.get("vs20") is not None), None) \
+        or next((x for x in idx if x.get("vs20") is not None), None)
+    if not pick or pick.get("vs10") is None:
+        return None
+    n = (pick["vs10"] > 0) + (pick["vs20"] > 0)
+    return {"index": pick["name"], "vs10": pick["vs10"], "vs20": pick["vs20"],
+            "level": ["Very weak", "Weak", "Strong"][n],
+            "size": ["plan: cash only", "plan: half size", "plan: normal size"][n]}
 
 
 def watch_symbols(conn) -> list[str]:

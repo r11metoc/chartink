@@ -322,7 +322,13 @@ const rsTag = (sym) => {
   const r = state.data && state.data.rs ? state.data.rs[sym] : null;
   if (r == null) return "";
   const c = r >= 80 ? "var(--up)" : r < 40 ? "var(--down)" : "var(--muted)";
-  return `<span class="tag" style="color:${c}" title="RS rating 1-99: 12-month strength vs all NSE stocks, latest quarter counts double (info only)">RS ${r}</span>`;
+  return `<span class="tag" style="color:${c}" title="RS rating 1-99: 12-month strength vs all NSE stocks, latest quarter counts double (info only)">RS ${r}</span>` + hiTag(sym);
+};
+const hiTag = (sym) => {
+  const h = state.data && state.data.hi52 ? state.data.hi52[sym] : null;
+  if (h == null) return "";
+  const c = h >= -20 ? "var(--up)" : "var(--muted)";
+  return ` <span class="tag" style="color:${c}" title="Distance from the 52-week high. Swing plan likes stocks within 20% of the high; display only, it didn't improve the backtest">${h >= -0.5 ? "at 52w high" : h + "% from 52w high"}</span>`;
 };
 const fundTag = (f) => {
   if (!f || !f.screen || !f.screen.checked) return "";
@@ -349,14 +355,16 @@ function renderMarket(d, open) {
   const sign = (v) => (v == null ? "–" : (v > 0 ? "+" : "") + v + "%");
   const ix = m.indexes.map((x) => `<div class="meta" style="color:var(--text)"><b>${esc(x.name)}</b> ${x.close.toLocaleString("en-IN")}
       <span class="${cls(x.day)}">${sign(x.day)}</span> today · ${sign(x.month)} in a month ·
-      ${x.vs50 == null ? "" : (x.vs50 >= 0 ? "above" : "below") + " 50-day"}${x.vs200 == null ? "" : ", " + (x.vs200 >= 0 ? "above" : "below") + " 200-day"}</div>`).join("");
+      ${x.vs10 == null ? "" : (x.vs10 >= 0 ? "above" : "below") + " 10-day, "}${x.vs20 == null ? "" : (x.vs20 >= 0 ? "above" : "below") + " 20-day, "}${x.vs50 == null ? "" : (x.vs50 >= 0 ? "above" : "below") + " 50-day"}${x.vs200 == null ? "" : ", " + (x.vs200 >= 0 ? "above" : "below") + " 200-day"}</div>`).join("");
+  const sw = m.swing ? `<div class="meta" style="color:var(--text)"><b>Swing plan check:</b> ${esc(m.swing.index)} ${m.swing.vs10 >= 0 ? "above" : "below"} its 10-day and ${m.swing.vs20 >= 0 ? "above" : "below"} its 20-day average →
+      <b class="${m.swing.level === "Strong" ? "up" : m.swing.level === "Very weak" ? "down" : ""}">${esc(m.swing.level)}</b> (${esc(m.swing.size)})</div>` : "";
   const tcls = m.trend === "Uptrend" ? "up" : m.trend === "Downtrend" ? "down" : "";
   const b = m.breadth && m.breadth.total ? `<div class="meta">${m.breadth.pct}% of the ${m.breadth.total} tracked stocks are above their 50-day average</div>` : "";
   const sec = (m.sectors_up.length || m.sectors_down.length) ? `<div class="meta">Sectors gaining picks: ${esc(m.sectors_up.join(", ") || "–")} · losing: ${esc(m.sectors_down.join(", ") || "–")}</div>` : "";
   const n = m.indexes[0];
   return `<details class="card"${open ? " open" : ""}><summary>Market <span class="meta"><b class="${tcls}">${esc(m.trend || "")}</b> · Nifty <span class="${cls(n.day)}">${sign(n.day)}</span>${m.vix ? ` · VIX ${m.vix.level}` : ""}</span></summary>
-    <div style="padding:0 14px 12px;display:grid;gap:4px">${ix}${b}${sec}
-    <div class="meta" style="font-size:11.5px">Context only: a market-trend filter didn't improve your backtest, so it never changes a buy or sell.</div></div></details>`;
+    <div style="padding:0 14px 12px;display:grid;gap:4px">${ix}${sw}${b}${sec}
+    <div class="meta" style="font-size:11.5px">Context only: a market-trend filter didn't improve your backtest (the 10/20-day index gate cut it from 42.7% to 29.5% a year), so it never changes a buy or sell.</div></div></details>`;
 }
 
 function renderMbm(d) {

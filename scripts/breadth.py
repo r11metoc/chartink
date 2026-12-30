@@ -55,6 +55,7 @@ MARKET_CLOSE = (15, 30)
 HILO_SCHEMA = """CREATE TABLE IF NOT EXISTS hilo (
     date TEXT PRIMARY KEY, n INTEGER, h1m INTEGER, l1m INTEGER, h6m INTEGER, l6m INTEGER,
     h52 INTEGER, l52 INTEGER)"""
+HI52_SCHEMA = "CREATE TABLE IF NOT EXISTS hi52 (symbol TEXT PRIMARY KEY, pct REAL, day TEXT)"
 RS_SCHEMA = """CREATE TABLE IF NOT EXISTS rs (symbol TEXT PRIMARY KEY, rating INTEGER, date TEXT)"""
 META_SCHEMA = """CREATE TABLE IF NOT EXISTS breadth_meta (key TEXT PRIMARY KEY, value TEXT)"""
 MBM_SCHEMA = """CREATE TABLE IF NOT EXISTS mbm (date TEXT PRIMARY KEY, t10 REAL, t50 REAL)"""
@@ -270,9 +271,29 @@ def compute_rs(frames: dict[str, pd.DataFrame]) -> pd.Series:
     return (raw.rank(pct=True) * 98 + 1).round().astype(int)
 
 
+def compute_hi52(frames: dict[str, pd.DataFrame]) -> pd.Series:
+    """% below the 52-week (250-session) high on the last day, liquid stocks
+    only (0 = at the high). Display only: a 'within 20% of the high' filter
+    did not hold up in the backtest (Dec 2026), so it never changes a buy."""
+    if not frames:
+        return pd.Series(dtype=float)
+    c, h, _, liq = _frames_to_panels(frames)
+    hi = h.rolling(250, min_periods=200).max().iloc[-1]
+    pct = (c.ffill().iloc[-1] / hi - 1) * 100
+    return pct[liq.iloc[-1].fillna(False).astype(bool)].dropna().clip(upper=0).round(1)
+
+
+def hi52_map(conn, symbols=None) -> dict[str, float]:
+    """symbol -> % below the 52-week high, from the last download."""
+    ensure(conn)
+    m = {s: float(p) for s, p in conn.execute("SELECT symbol, pct FROM hi52")}
+    return m if symbols is None else {s: m[s] for s in symbols if s in m}
+
+
 def ensure(conn) -> None:
     conn.execute(HILO_SCHEMA)
     conn.execute(RS_SCHEMA)
+    conn.execute(HI52_SCHEMA)
     conn.execute(META_SCHEMA)
     conn.execute(MBM_SCHEMA)
     conn.execute(SCHEMA)
@@ -330,6 +351,12 @@ def update(conn, now: datetime, fetch=None) -> int:
             conn.execute("DELETE FROM rs")
             conn.executemany("INSERT INTO rs VALUES (?,?,?)",
                              [(s, int(v), done_day.isoformat()) for s, v in rs.items()])
+        hi = compute_hi52({s: f[f.index < today] if (now.hour, now.minute) < MARKET_CLOSE else f
+                           for s, f in frames.items()})
+        if len(hi):
+            conn.execute("DELETE FROM hi52")
+            conn.executemany("INSERT INTO hi52 VALUES (?,?,?)",
+                             [(s, float(v), done_day.isoformat()) for s, v in hi.items()])
     except Exception as e:
         print(f"  highs/lows or RS not updated: {e}")
     # tried once for this day, so later scans skip the download either way

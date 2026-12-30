@@ -47,3 +47,22 @@ def test_yahoo_dates_fill_in(tmp_path, monkeypatch):
     import screener_company
     monkeypatch.setattr(screener_company, "cached", lambda s: None)
     assert market.upcoming_results(c, ["TIPS", "FAR"], today=date(2026, 11, 9)) == {"TIPS": {"date": "2026-11-11", "what": "results"}}
+
+
+def test_swing_check_levels():
+    mk = lambda v10, v20, name="Nifty Smallcap 100": {"name": name, "vs10": v10, "vs20": v20}
+    assert market.swing_check([mk(1, 2)])["level"] == "Strong"
+    assert market.swing_check([mk(-1, 2)])["level"] == "Weak"
+    assert market.swing_check([mk(-1, -2)])["size"] == "plan: cash only"
+    nifty = market.swing_check([mk(1, 1, "Nifty 50")])
+    assert nifty["index"] == "Nifty 50"   # falls back when the Smallcap has no prices
+    assert market.swing_check([]) is None
+
+
+def test_pulse_has_10_20(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "t.db")
+    c = db.connect()
+    days = [d.date().isoformat() for d in __import__("pandas").bdate_range(end=date.today(), periods=60)]
+    db.save_daily_prices(c, "^NSEI", [(d, 100 + i, 100 + i, 100 + i, 100 + i) for i, d in enumerate(days)])
+    p = market.pulse(c)
+    assert p["indexes"][0]["vs10"] > 0 and p["swing"]["level"] == "Strong"
