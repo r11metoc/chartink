@@ -179,3 +179,12 @@ def test_hi52_distance():
     dn = up.copy(); dn["Close"] = list(dn["Close"][:-1]) + [250.0]
     s = breadth.compute_hi52({"UP": up, "DN": dn})
     assert s["UP"] == 0 and round(s["DN"], 1) == round((250 / 359 - 1) * 100, 1)
+
+
+def test_equal_weight_index():
+    import pandas as pd
+    idx = pd.bdate_range("2025-01-01", periods=30)
+    a = pd.DataFrame({"Open": 100.0, "High": 101.0, "Low": 99.0, "Close": [100.0 * 1.01 ** i for i in range(30)], "Volume": 1e6}, index=idx)
+    b = a.copy(); b["Close"] = 100.0
+    e = breadth.compute_ewi({"A": a, "B": b})
+    assert e.iloc[-1] > e.iloc[0] and round(e.iloc[-1] / e.iloc[-2] - 1, 4) == 0.005  # average of +1% and 0%

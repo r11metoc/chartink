@@ -66,3 +66,8 @@ def test_pulse_has_10_20(tmp_path, monkeypatch):
     db.save_daily_prices(c, "^NSEI", [(d, 100 + i, 100 + i, 100 + i, 100 + i) for i, d in enumerate(days)])
     p = market.pulse(c)
     assert p["indexes"][0]["vs10"] > 0 and p["swing"]["level"] == "Strong"
+
+
+def test_swing_prefers_own_index():
+    rows = [{"name": "Nifty 50", "vs10": -1, "vs20": -1}, {"name": market.EWI_NAME, "vs10": 1, "vs20": 1}]
+    assert market.swing_check(rows)["index"] == market.EWI_NAME

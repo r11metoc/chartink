@@ -55,6 +55,7 @@ MARKET_CLOSE = (15, 30)
 HILO_SCHEMA = """CREATE TABLE IF NOT EXISTS hilo (
     date TEXT PRIMARY KEY, n INTEGER, h1m INTEGER, l1m INTEGER, h6m INTEGER, l6m INTEGER,
     h52 INTEGER, l52 INTEGER)"""
+EWI_SCHEMA = "CREATE TABLE IF NOT EXISTS ewindex (date TEXT PRIMARY KEY, level REAL)"
 HI52_SCHEMA = "CREATE TABLE IF NOT EXISTS hi52 (symbol TEXT PRIMARY KEY, pct REAL, day TEXT)"
 RS_SCHEMA = """CREATE TABLE IF NOT EXISTS rs (symbol TEXT PRIMARY KEY, rating INTEGER, date TEXT)"""
 META_SCHEMA = """CREATE TABLE IF NOT EXISTS breadth_meta (key TEXT PRIMARY KEY, value TEXT)"""
@@ -283,6 +284,25 @@ def compute_hi52(frames: dict[str, pd.DataFrame]) -> pd.Series:
     return pct[liq.iloc[-1].fillna(False).astype(bool)].dropna().clip(upper=0).round(1)
 
 
+def compute_ewi(frames: dict[str, pd.DataFrame]) -> pd.Series:
+    """Equal-weight index of the liquid universe (~1,700 NSE stocks): the
+    average daily return, each day clipped to +-20%, chained from 100.
+    It moves closely with the Smallcap index and is the index the Dec 2026
+    backtest used. Display only."""
+    if not frames:
+        return pd.Series(dtype=float)
+    c, _, _, liq = _frames_to_panels(frames)
+    r = (c / c.shift(1) - 1).where(liq.shift(1).fillna(False).astype(bool)).clip(-0.2, 0.2)
+    n = r.notna().sum(axis=1)
+    daily = r.mean(axis=1).where(n >= 0.5 * n.max())
+    return (100 * (1 + daily.dropna()).cumprod()).round(3)
+
+
+def ewi_closes(conn) -> list[float]:
+    ensure(conn)
+    return [v for (v,) in conn.execute("SELECT level FROM ewindex ORDER BY date")]
+
+
 def hi52_map(conn, symbols=None) -> dict[str, float]:
     """symbol -> % below the 52-week high, from the last download."""
     ensure(conn)
@@ -294,6 +314,7 @@ def ensure(conn) -> None:
     conn.execute(HILO_SCHEMA)
     conn.execute(RS_SCHEMA)
     conn.execute(HI52_SCHEMA)
+    conn.execute(EWI_SCHEMA)
     conn.execute(META_SCHEMA)
     conn.execute(MBM_SCHEMA)
     conn.execute(SCHEMA)
@@ -351,6 +372,11 @@ def update(conn, now: datetime, fetch=None) -> int:
             conn.execute("DELETE FROM rs")
             conn.executemany("INSERT INTO rs VALUES (?,?,?)",
                              [(s, int(v), done_day.isoformat()) for s, v in rs.items()])
+        ew = compute_ewi({s: f[f.index < today] if (now.hour, now.minute) < MARKET_CLOSE else f
+                          for s, f in frames.items()})
+        if len(ew):
+            conn.execute("DELETE FROM ewindex")
+            conn.executemany("INSERT INTO ewindex VALUES (?,?)", [(d.date().isoformat(), float(v)) for d, v in ew.items()])
         hi = compute_hi52({s: f[f.index < today] if (now.hour, now.minute) < MARKET_CLOSE else f
                            for s, f in frames.items()})
         if len(hi):

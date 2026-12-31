@@ -22,6 +22,7 @@ import db
 
 INDEXES = {"^NSEI": "Nifty 50", "^CRSLDX": "Nifty 500", "^CNXSC": "Nifty Smallcap 100"}
 VIX = "^INDIAVIX"
+EWI_NAME = "NSE equal-weight (1,700 stocks)"
 CAL_URL = "https://api.bseindia.com/BseIndiaAPI/api/Corpforthresults/w?scripcode=&FromDate=&ToDate="
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -151,6 +152,15 @@ def pulse(conn, sector_momentum: dict | None = None) -> dict:
         idx.append({"name": name, "close": round(c[-1], 1), "day": round((c[-1] / c[-2] - 1) * 100, 2),
                     "month": round((c[-1] / c[-22] - 1) * 100, 1) if len(c) > 22 else None,
                     "vs10": _vs(c, 10), "vs20": _vs(c, 20), "vs50": _vs(c, 50), "vs200": _vs(c, 200)})
+    try:  # own equal-weight index of ~1,700 NSE stocks (breadth download); Yahoo has no Smallcap 100 history
+        import breadth
+        c = breadth.ewi_closes(conn)
+        if len(c) > 22:
+            idx.append({"name": EWI_NAME, "close": round(c[-1], 1), "day": round((c[-1] / c[-2] - 1) * 100, 2),
+                        "month": round((c[-1] / c[-22] - 1) * 100, 1),
+                        "vs10": _vs(c, 10), "vs20": _vs(c, 20), "vs50": _vs(c, 50), "vs200": _vs(c, 200)})
+    except Exception as e:  # never cost the app
+        print(f"  equal-weight index not read: {e}")
     v = _closes(conn, VIX, 30)
     vix = {"level": round(v[-1], 1), "day": round(v[-1] - v[-2], 1) if len(v) > 1 else None} if v else None
 
@@ -189,9 +199,11 @@ def pulse(conn, sector_momentum: dict | None = None) -> dict:
 def swing_check(idx: list[dict]) -> dict | None:
     """Swing-plan market check (Swing Niveshak 2027 plan): the index above its
     10- and 20-day averages = strong, above one = weak, neither = very weak.
-    Uses the Smallcap 100 when it has prices, else the Nifty 50. Display only:
+    Uses the app's own equal-weight index of ~1,700 NSE stocks (closest to the
+    Smallcap index, and what the backtest used), else Smallcap 100, else Nifty 50. Display only:
     as a buy gate it cut the backtest from 42.7% to 29.5% a year (Dec 2026)."""
-    pick = next((x for x in idx if x["name"] == "Nifty Smallcap 100" and x.get("vs20") is not None), None) \
+    pick = next((x for x in idx if x["name"] == EWI_NAME and x.get("vs20") is not None), None) \
+        or next((x for x in idx if x["name"] == "Nifty Smallcap 100" and x.get("vs20") is not None), None) \
         or next((x for x in idx if x.get("vs20") is not None), None)
     if not pick or pick.get("vs10") is None:
         return None
