@@ -23,7 +23,10 @@ def test_untrusted_titles_fall_back():
 
 def test_renamed_widget_keeps_internal_name():
     from scrape_dashboard import DEFAULT_SCANNER_NAMES, internal_name
-    assert DEFAULT_SCANNER_NAMES == ["ema6330", "sma_high20", "Bullish_Scanner"]
+    assert DEFAULT_SCANNER_NAMES == ["Trend_Change", "Leader_Reclaim", "Leader_BuyPoint"]
+    assert internal_name("Trend_Change") == "63_30_daily"
+    assert internal_name("Leader_Reclaim") == "U_Reclaim"
+    assert internal_name("Leader_BuyPoint") == "Bullish_Scanner"
     assert internal_name("ema6330") == "63_30_daily"
     assert internal_name("sma_high20") == "U_Reclaim"
     assert internal_name("Trend_Cross") == "63_30_daily"
@@ -31,3 +34,11 @@ def test_renamed_widget_keeps_internal_name():
     assert internal_name("Bullish_Scanner") == "Bullish_Scanner"
     assert internal_name("U_Reclaim") == "U_Reclaim"
     assert internal_name("Dip_Watch") == "Dip_Watch"
+
+
+def test_old_widget_titles_still_found():
+    from scrape_dashboard import DEFAULT_SCANNER_NAMES, search_names
+    found = search_names(DEFAULT_SCANNER_NAMES)
+    assert {"ema6330", "sma_high20", "Bullish_Scanner"} <= set(found)
+    # no search name is contained in another (title matching uses includes)
+    assert not any(a != b and a in b for a in found for b in found)

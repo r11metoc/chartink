@@ -32,7 +32,7 @@ DEBUG_DIR = Path(__file__).resolve().parent.parent / "debug"
 # it is NOT the order the scanners were originally described in, which was
 # wrong. Override with the CHARTINK_SCANNER_NAMES env var (comma-separated)
 # if the dashboard's widget order ever changes.
-DEFAULT_SCANNER_NAMES = ["ema6330", "sma_high20", "Bullish_Scanner"]
+DEFAULT_SCANNER_NAMES = ["Trend_Change", "Leader_Reclaim", "Leader_BuyPoint"]
 # 15 Dec 2026: the user renamed the Ema30_63 widget to "SMA_High" (new logic: close crosses above
 # SMA(high,20), volume >= 0.8x 50-day average, 50-day U shape). The bot keeps filing it under its
 # old internal name, so history, backtest files, the ranker and the app stay unchanged.
@@ -44,9 +44,27 @@ DEFAULT_SCANNER_NAMES = ["ema6330", "sma_high20", "Bullish_Scanner"]
 #   Leader_Entry = Power_Play flag breakout OR Dip_Watch EMA30 dip (weekly RSI dropped) -> Bullish_Scanner
 # 6330 and Dip_Watch widgets were deleted. Internal names keep history, backtests and the ranker intact.
 # 17 Dec 2026 (later): user renamed Trend_Cross -> "ema6330" and U_Reclaim -> "sma_high20" (screens and widgets).
-WIDGET_ALIASES = {"ema6330": "63_30_daily", "Trend_Cross": "63_30_daily",
-                  "sma_high20": "U_Reclaim", "SMA_High": "U_Reclaim",
-                  "Leader_Entry": "Bullish_Scanner"}  # widget renamed back to Bullish_Scanner
+# 1 Jan 2027: user renamed the three bot scans to say their job (screens and widgets):
+#   ema6330 -> "Trend_Change", sma_high20 -> "Leader_Reclaim", Bullish_Scanner -> "Leader_BuyPoint".
+# OLD_TITLES lets a widget that still carries its previous title be read under its new name,
+# so the switch-over works in either order.
+WIDGET_ALIASES = {"Trend_Change": "63_30_daily", "ema6330": "63_30_daily", "Trend_Cross": "63_30_daily",
+                  "Leader_Reclaim": "U_Reclaim", "sma_high20": "U_Reclaim", "SMA_High": "U_Reclaim",
+                  "Leader_BuyPoint": "Bullish_Scanner", "Leader_Entry": "Bullish_Scanner"}
+OLD_TITLES = {"ema6330": "Trend_Change", "sma_high20": "Leader_Reclaim", "Bullish_Scanner": "Leader_BuyPoint"}
+
+
+def search_names(names: list[str]) -> list[str]:
+    """Widget titles to look for: the configured names plus the previous title of each."""
+    return names + [old for old, new in OLD_TITLES.items() if new in names and old not in names]
+
+
+def _extract(page, names: list[str]) -> list[dict]:
+    tables = page.evaluate(_EXTRACT_JS, search_names(names))
+    for t in tables:
+        if t.get("named"):
+            t["named"] = OLD_TITLES.get(t["named"], t["named"]) if t["named"] not in names else t["named"]
+    return tables
 
 
 def internal_name(widget_title: str) -> str:
@@ -216,7 +234,7 @@ def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
             # Widgets fill in after the page loads; wait until every scanner
             # has a table and nothing on the page still says "Loading".
             for _ in range(LOAD_WAIT_S):
-                tables = page.evaluate(_EXTRACT_JS, names)
+                tables = _extract(page, names)
                 loading = page.evaluate("() => /\\bLoading\\b/.test(document.body.innerText)")
                 found = {t["named"] for t in tables if t["named"]}
                 if not loading and len(found) >= len(names):
@@ -232,7 +250,7 @@ def scrape_dashboard(url: str, debug: bool = False) -> list[ScanResult]:
                 if same >= STABLE_READS - 1:
                     break
                 page.wait_for_timeout(1_000)
-                tables = page.evaluate(_EXTRACT_JS, names)
+                tables = _extract(page, names)
             if tables:
                 break
             print(f"Attempt {attempt}: no tables on the page yet")
